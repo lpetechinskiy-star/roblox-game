@@ -7,6 +7,13 @@ Config.Click = 1 -- bricks per click
 Config.ClickCooldown = 0.5
 Config.GoldChance = 0.01 -- per click
 Config.DiamondChance = 0.001 -- per click
+Config.LuckyChance = 0.06 -- lucky click
+Config.LuckyMult = 10
+Config.CrateInterval = 25 -- seconds between crane drops
+Config.CrateLife = 40
+Config.CrateBricks = 40 -- multiplied by the tool
+Config.CrateGold = 0.25
+Config.CrateDiamond = 0.05
 Config.OfflineCap = 4 * 60 * 60
 
 Config.WallsPerFloor = 4
@@ -23,10 +30,10 @@ Config.Tools = {
 
 Config.WallOrder = { "brick", "concrete", "gold", "diamond", "meme" }
 Config.Walls = {
-	brick = { name = "Кирпич", mult = 1, income = 1, color = Color3.fromRGB(190, 84, 62), material = Enum.Material.Brick },
+	brick = { name = "Кирпич", mult = 1, income = 1, color = Color3.fromRGB(196, 88, 64), material = Enum.Material.Brick },
 	concrete = { name = "Бетон", mult = 2, income = 3, color = Color3.fromRGB(150, 156, 165), material = Enum.Material.Concrete },
-	gold = { name = "Золото", mult = 3, income = 10, needs = "gold", color = Color3.fromRGB(230, 176, 40), material = Enum.Material.SmoothPlastic },
-	diamond = { name = "Алмаз", mult = 5, income = 50, needs = "diamond", color = Color3.fromRGB(88, 190, 225), material = Enum.Material.SmoothPlastic },
+	gold = { name = "Золото", mult = 3, income = 10, needs = "gold", shine = 0.15, color = Color3.fromRGB(240, 180, 44), material = Enum.Material.Metal },
+	diamond = { name = "Алмаз", mult = 5, income = 50, needs = "diamond", shine = 0.25, color = Color3.fromRGB(96, 200, 236), material = Enum.Material.Glass },
 	meme = { name = "Мем", mult = 0.8, income = 0, color = Color3.fromRGB(214, 84, 170), material = Enum.Material.SmoothPlastic },
 }
 Config.Memes = { "КИРПИЧ ВНУТРИ", "Я НЕ ДОМ, Я СТЕНА", "ТУТ БЫЛ РЕМОНТ", "КЛАДУ КАК ХОЧУ", "СТЕНА УСТАЛА", "НЕ ПРИСЛОНЯТЬСЯ" }
