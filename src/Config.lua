@@ -2,48 +2,65 @@
 -- All balance numbers live here.
 local Config = {}
 
-Config.MaxUnits = 8
-Config.PriceGrowth = 1.15 -- per floor already built
-Config.BaseDrip = 1 -- bricks per second
-Config.BaseMine = 1 -- bricks per click
-Config.MineCooldown = 0.12
-Config.GoldChance = 0.02 -- per click
-Config.DiamondChance = 0.004 -- per click
+Config.Drip = 1 -- bricks per second
+Config.Click = 1 -- bricks per click
+Config.ClickCooldown = 0.5
+Config.GoldChance = 0.01 -- per click
+Config.DiamondChance = 0.001 -- per click
 Config.OfflineCap = 4 * 60 * 60
-Config.RoofFloors = 10
-Config.RoofPrice = 200
-Config.RoofBonus = 1.5
-Config.SellRate = 0.5
 
--- The best owned tool defines the brick multiplier
+Config.WallsPerFloor = 4
+Config.WallPrice = 30
+Config.PriceGrowth = 1.15 -- per wall already built
+Config.BuildTime = 5 -- fastest time to lay one wall, seconds
+
+-- The best owned tool defines the brick multiplier. Paid with bricks.
 Config.Tools = {
 	{ name = "Лопата", mult = 2, price = 100 },
-	{ name = "Экскаватор", mult = 10, price = 3000 },
-	{ name = "Завод", mult = 100, price = 60000 },
+	{ name = "Экскаватор", mult = 10, price = 1200 },
+	{ name = "Завод", mult = 100, price = 50000 },
 }
 
-Config.FloorOrder = { "brick", "concrete", "gold", "diamond", "meme" }
-Config.Floors = {
-	brick = { name = "Кирпич", price = 10, income = 1, color = Color3.fromRGB(190, 84, 62), material = Enum.Material.Brick },
-	concrete = { name = "Бетон", price = 40, income = 4, color = Color3.fromRGB(150, 156, 165), material = Enum.Material.Concrete },
-	gold = { name = "Золото", price = 80, income = 15, needs = "gold", color = Color3.fromRGB(230, 176, 40), material = Enum.Material.SmoothPlastic },
-	diamond = { name = "Алмаз", price = 150, income = 50, needs = "diamond", color = Color3.fromRGB(88, 190, 225), material = Enum.Material.SmoothPlastic },
-	meme = { name = "Мем", price = 1000, income = 100, color = Color3.fromRGB(214, 84, 170), material = Enum.Material.SmoothPlastic },
+Config.WallOrder = { "brick", "concrete", "gold", "diamond", "meme" }
+Config.Walls = {
+	brick = { name = "Кирпич", mult = 1, income = 1, color = Color3.fromRGB(190, 84, 62), material = Enum.Material.Brick },
+	concrete = { name = "Бетон", mult = 2, income = 3, color = Color3.fromRGB(150, 156, 165), material = Enum.Material.Concrete },
+	gold = { name = "Золото", mult = 3, income = 10, needs = "gold", color = Color3.fromRGB(230, 176, 40), material = Enum.Material.SmoothPlastic },
+	diamond = { name = "Алмаз", mult = 5, income = 50, needs = "diamond", color = Color3.fromRGB(88, 190, 225), material = Enum.Material.SmoothPlastic },
+	meme = { name = "Мем", mult = 0.8, income = 0, color = Color3.fromRGB(214, 84, 170), material = Enum.Material.SmoothPlastic },
 }
-Config.Memes = { "КИРПИЧ ВНУТРИ", "ВАЛЕРА ОДОБРЯЕТ", "Я НЕ ДОМ, Я СТЕНА", "ТУТ БЫЛ РЕМОНТ", "КЛАДУ КАК ХОЧУ", "ЭТАЖ НЕ ПРОДАМ" }
+Config.Memes = { "КИРПИЧ ВНУТРИ", "Я НЕ ДОМ, Я СТЕНА", "ТУТ БЫЛ РЕМОНТ", "КЛАДУ КАК ХОЧУ", "СТЕНА УСТАЛА", "НЕ ПРИСЛОНЯТЬСЯ" }
 
-Config.UnitOrder = { "valera", "kachok", "babka", "tsar" }
-Config.Units = {
-	valera = { name = "Валера", price = 60, income = 1, weight = 60, scale = 1, color = Color3.fromRGB(196, 92, 66) },
-	kachok = { name = "Качок", price = 500, income = 6, weight = 25, scale = 1.15, color = Color3.fromRGB(214, 128, 58) },
-	babka = { name = "Бабка", price = 4000, income = 35, weight = 12, scale = 0.95, color = Color3.fromRGB(168, 110, 150) },
-	tsar = { name = "Царь Валера", price = 50000, income = 250, weight = 3, scale = 1.35, color = Color3.fromRGB(150, 50, 50) },
-}
-Config.BeltInterval = 3
-Config.BeltSpeed = 7
+-- data.walls is a flat list, 4 per floor. "" marks a missing wall.
+function Config.wallCount(data)
+	local n = 0
+	for _, id in data.walls do
+		if id ~= "" then n += 1 end
+	end
+	return n
+end
 
-function Config.floorPrice(id, count)
-	return math.floor(Config.Floors[id].price * Config.PriceGrowth ^ count)
+function Config.wallPrice(id, count)
+	return math.floor(Config.WallPrice * Config.Walls[id].mult * Config.PriceGrowth ^ count)
+end
+
+-- Complete floors counted from the ground up
+function Config.floors(data)
+	local n = 0
+	for i = 1, #data.walls do
+		if data.walls[i] == "" then break end
+		n = i
+	end
+	return n // Config.WallsPerFloor
+end
+
+-- Money per second: every wall in a complete (roofed) floor pays
+function Config.income(data)
+	local total = 0
+	for i = 1, Config.floors(data) * Config.WallsPerFloor do
+		total += Config.Walls[data.walls[i]].income
+	end
+	return total
 end
 
 function Config.toolMult(level)
@@ -51,23 +68,8 @@ function Config.toolMult(level)
 	return tool and tool.mult or 1
 end
 
--- Coins per second. Floors pay only under a roof; the roof boosts everything.
-function Config.coinRate(data)
-	local total = 0
-	for _, id in data.units do
-		total += Config.Units[id].income
-	end
-	if data.roof then
-		for _, id in data.floors do
-			total += Config.Floors[id].income
-		end
-		total *= Config.RoofBonus
-	end
-	return total
-end
-
 function Config.fmt(n)
-	for _, s in { { 1e12, "трлн" }, { 1e9, "млрд" }, { 1e6, "млн" }, { 1e3, "к" } } do
+	for _, s in { { 1e12, " трлн" }, { 1e9, " млрд" }, { 1e6, " млн" }, { 1e3, "к" } } do
 		if n >= s[1] then
 			return string.format("%.1f", math.floor(n / s[1] * 10) / 10) .. s[2]
 		end

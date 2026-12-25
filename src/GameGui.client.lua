@@ -53,7 +53,7 @@ hint.AnchorPoint = Vector2.new(0.5, 0)
 hint.BackgroundTransparency = 0.15
 
 -- Wallet and shop on the left
-local left = make("Frame", gui, UDim2.fromOffset(200, 0), UDim2.new(0, 8, 0.5, 0))
+local left = make("Frame", gui, UDim2.fromOffset(215, 0), UDim2.new(0, 8, 0.5, 0))
 left.AnchorPoint = Vector2.new(0, 0.5)
 left.AutomaticSize = Enum.AutomaticSize.Y
 left.BackgroundTransparency = 1
@@ -86,11 +86,10 @@ local function shopButton(action, arg)
 	b.Activated:Connect(function() ActionEvent:FireServer(action, arg) end)
 	return b
 end
-local floorButtons = {}
-for _, id in Config.FloorOrder do
-	floorButtons[id] = shopButton("floor", id)
+local wallButtons = {}
+for _, id in Config.WallOrder do
+	wallButtons[id] = shopButton("wall", id)
 end
-local roofButton = shopButton("roof")
 local toolButton = shopButton("tool")
 
 -- Reset with confirmation
@@ -111,19 +110,26 @@ yes.Activated:Connect(function()
 	ActionEvent:FireServer("reset")
 end)
 
--- Mine button
-local mine = make("TextButton", gui, UDim2.fromOffset(150, 46), UDim2.new(0.5, 0, 1, -100), RGB(212, 104, 52), "")
-mine.AnchorPoint = Vector2.new(0.5, 0.5)
-mine.TextSize = 18
-local lastMine = 0
-local function doMine()
-	if not state or os.clock() - lastMine < Config.MineCooldown + 0.02 then return end
-	lastMine = os.clock()
-	ActionEvent:FireServer("mine")
-	mine.Size = UDim2.fromOffset(138, 42)
-	TweenService:Create(mine, TweenInfo.new(0.1), { Size = UDim2.fromOffset(150, 46) }):Play()
-	local pop = make("TextLabel", gui, UDim2.fromOffset(80, 24), UDim2.new(0.5, math.random(-70, 70), 1, -140), DARK,
-		"+" .. Config.fmt(Config.BaseMine * Config.toolMult(state.tool)) .. " 🧱")
+-- Brick button and wall progress
+local brickButton = make("TextButton", gui, UDim2.fromOffset(150, 46), UDim2.new(0.5, 0, 1, -100), RGB(212, 104, 52), "")
+brickButton.AnchorPoint = Vector2.new(0.5, 0.5)
+brickButton.TextSize = 18
+local lastClick = 0
+local bar = make("Frame", gui, UDim2.fromOffset(240, 20), UDim2.new(0.5, 0, 1, -140))
+bar.AnchorPoint = Vector2.new(0.5, 0.5)
+bar.Visible = false
+local fill = make("Frame", bar, UDim2.fromScale(0, 1), nil, GREEN)
+local barText = make("TextLabel", bar, UDim2.fromScale(1, 1), nil, DARK, "")
+barText.BackgroundTransparency = 1
+barText.TextSize = 13
+local function addBrick()
+	if not state or os.clock() - lastClick < Config.ClickCooldown then return end
+	lastClick = os.clock()
+	ActionEvent:FireServer("brick")
+	brickButton.Size = UDim2.fromOffset(138, 42)
+	TweenService:Create(brickButton, TweenInfo.new(0.1), { Size = UDim2.fromOffset(150, 46) }):Play()
+	local pop = make("TextLabel", gui, UDim2.fromOffset(80, 24), UDim2.new(0.5, math.random(-70, 70), 1, -165), DARK,
+		"+" .. Config.fmt(Config.Click * Config.toolMult(state.tool)) .. " 🧱")
 	pop.AnchorPoint = Vector2.new(0.5, 0.5)
 	pop.BackgroundTransparency = 1
 	pop.TextStrokeTransparency = 0.3
@@ -133,9 +139,9 @@ local function doMine()
 	tween.Completed:Connect(function() pop:Destroy() end)
 	tween:Play()
 end
-mine.Activated:Connect(doMine)
+brickButton.Activated:Connect(addBrick)
 UserInputService.InputBegan:Connect(function(input, processed)
-	if not processed and input.KeyCode == Enum.KeyCode.Q then doMine() end
+	if not processed and input.KeyCode == Enum.KeyCode.Q then addBrick() end
 end)
 
 -- Notifications under the hint
@@ -155,12 +161,14 @@ end)
 
 local function hintText(s)
 	local tool = Config.Tools[s.tool + 1]
-	if s.floors < 3 then return "Жми «Копать» и построй 3 этажа" end
-	if s.units == 0 then return "Купи Валеру на ленте в центре: он приносит монеты" end
-	if tool and s.coins >= tool.price then return "Хватает монет: купи улучшение «" .. tool.name .. "»" end
-	if s.floors < Config.RoofFloors then return "До крыши ещё этажей: " .. (Config.RoofFloors - s.floors) end
-	if not s.roof then return "Поставь крышу: этажи начнут приносить монеты" end
-	return "Строй выше соседей и покупай уродов на ленте"
+	if s.build then
+		if s.bricks < 1 then return "Жми «+Кирпич», чтобы стена росла быстрее" end
+		return "Стена растёт сама из твоих кирпичей"
+	end
+	if s.walls == 0 then return "Нажми «Кирпич» слева: начнётся первая стена" end
+	if s.floors == 0 then return "Ещё стен до крыши: " .. (4 - s.walls) .. ". Без крыши денег нет" end
+	if tool and s.bricks >= tool.price then return "Хватает кирпичей: купи «" .. tool.name .. "»" end
+	return "Стен до этажа " .. (s.floors + 1) .. ": " .. (4 - s.walls % 4) .. ". Строй выше соседей"
 end
 
 StateEvent.OnClientEvent:Connect(function(s)
@@ -168,34 +176,31 @@ StateEvent.OnClientEvent:Connect(function(s)
 	local mult = Config.toolMult(s.tool)
 	hint.Text = hintText(s)
 	wallet.Text = string.format("🧱 %s  (+%s/с)\n💰 %s  (+%s/с)\n🟨 %d   💎 %d",
-		Config.fmt(s.bricks), Config.fmt(Config.BaseDrip * mult),
-		Config.fmt(s.coins), Config.fmt(s.coinRate), s.gold, s.diamond)
-	mine.Text = "⛏ Копать" .. (UserInputService.KeyboardEnabled and " [Q]" or "")
-	for id, b in floorButtons do
-		local info = Config.Floors[id]
-		local price = Config.floorPrice(id, s.floors)
-		local extra = info.needs == "gold" and " + 🟨" or info.needs == "diamond" and " + 💎" or ""
-		b.Text = info.name .. ": " .. Config.fmt(price) .. " 🧱" .. extra
-		b.BackgroundColor3 = s.bricks >= price and (not info.needs or s[info.needs] > 0) and GREEN or GREY
+		Config.fmt(s.bricks), Config.fmt(Config.Drip * mult),
+		Config.fmt(s.money), Config.fmt(s.income), s.gold, s.diamond)
+	brickButton.Text = "+Кирпич" .. (UserInputService.KeyboardEnabled and " [Q]" or "")
+	local build = s.build
+	bar.Visible = build and true or false
+	if build then
+		fill.Size = UDim2.fromScale(build.laid / build.cost, 1)
+		barText.Text = "Стена: " .. Config.fmt(build.laid) .. " / " .. Config.fmt(build.cost) .. " 🧱"
 	end
-	roofButton.Visible = not s.roof
-	roofButton.Text = s.floors < Config.RoofFloors and "Крыша: с " .. Config.RoofFloors .. " этажей"
-		or "Крыша x1.5: " .. Config.RoofPrice .. " 🧱"
-	roofButton.BackgroundColor3 = s.floors >= Config.RoofFloors and s.bricks >= Config.RoofPrice and GREEN or GREY
+	for id, b in wallButtons do
+		local info = Config.Walls[id]
+		if build and build.id == id then
+			b.Text = info.name .. ": отменить"
+			b.BackgroundColor3 = RGB(190, 120, 50)
+		else
+			local extra = info.needs == "gold" and " + 🟨" or info.needs == "diamond" and " + 💎" or ""
+			b.Text = info.name .. ": " .. Config.fmt(Config.wallPrice(id, s.walls)) .. " 🧱" .. extra .. "  (+" .. info.income .. " 💰)"
+			-- A wall can start without the full price, only rare items are required
+			b.BackgroundColor3 = not build and (not info.needs or s[info.needs] > 0) and GREEN or GREY
+		end
+	end
 	local tool = Config.Tools[s.tool + 1]
 	toolButton.Visible = tool ~= nil
 	if tool then
-		toolButton.Text = tool.name .. " x" .. tool.mult .. ": " .. Config.fmt(tool.price) .. " 💰"
-		toolButton.BackgroundColor3 = s.coins >= tool.price and GREEN or GREY
+		toolButton.Text = tool.name .. " x" .. tool.mult .. ": " .. Config.fmt(tool.price) .. " 🧱"
+		toolButton.BackgroundColor3 = s.bricks >= tool.price and GREEN or GREY
 	end
 end)
-
--- Only the owner sees sell prompts
-local function checkPrompt(o)
-	if o:IsA("ProximityPrompt") then
-		local owner = o:GetAttribute("OwnerId")
-		if owner and owner ~= player.UserId then o.Enabled = false end
-	end
-end
-workspace.DescendantAdded:Connect(checkPrompt)
-for _, o in workspace:GetDescendants() do checkPrompt(o) end
