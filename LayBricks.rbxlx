@@ -52,15 +52,115 @@ Config.Tools = {
 	{ name = "Завод", mult = 100, price = 50000 },
 }
 
-Config.WallOrder = { "brick", "concrete", "gold", "diamond", "meme" }
+Config.WallOrder = { "brick", "concrete", "marble", "gold", "diamond" }
 Config.Walls = {
 	brick = { name = "Кирпич", mult = 1, income = 1, color = Color3.fromRGB(196, 88, 64), material = Enum.Material.Brick },
 	concrete = { name = "Бетон", mult = 2, income = 3, color = Color3.fromRGB(150, 156, 165), material = Enum.Material.Concrete },
+	marble = { name = "Мрамор", mult = 2.5, income = 5, color = Color3.fromRGB(236, 230, 222), material = Enum.Material.Marble },
 	gold = { name = "Золото", mult = 3, income = 10, needs = "gold", shine = 0.15, color = Color3.fromRGB(240, 180, 44), material = Enum.Material.Metal },
 	diamond = { name = "Алмаз", mult = 5, income = 50, needs = "diamond", shine = 0.25, color = Color3.fromRGB(96, 200, 236), material = Enum.Material.Glass },
-	meme = { name = "Мем", mult = 0.8, income = 0, color = Color3.fromRGB(214, 84, 170), material = Enum.Material.SmoothPlastic },
 }
-Config.Memes = { "КИРПИЧ ВНУТРИ", "Я НЕ ДОМ, Я СТЕНА", "ТУТ БЫЛ РЕМОНТ", "КЛАДУ КАК ХОЧУ", "СТЕНА УСТАЛА", "НЕ ПРИСЛОНЯТЬСЯ" }
+
+---------------------------------------------------------------- ranks, by best number of floors
+-- Every rank above the first adds RankBonus to income forever
+Config.RankBonus = 0.1
+Config.Ranks = {
+	{ 0, "Ученик" }, { 1, "Каменщик" }, { 3, "Мастер" }, { 6, "Прораб" }, { 10, "Архитектор" },
+	{ 15, "Застройщик" }, { 25, "Магнат" }, { 40, "Легенда" },
+}
+function Config.rank(best)
+	local r = 1
+	for i, rank in Config.Ranks do
+		if best >= rank[1] then r = i end
+	end
+	return r
+end
+
+---------------------------------------------------------------- rewards
+-- kind: money, bricks (times tool), gold, diamond, boost
+Config.Boosts = {
+	bricks = "x2 кирпичи", money = "x2 деньги", build = "x2 скорость стройки",
+}
+Config.Daily = {
+	{ kind = "money", amount = 150 }, { kind = "gold", amount = 1 }, { kind = "money", amount = 500 },
+	{ kind = "boost", boost = "bricks", amount = 600 }, { kind = "gold", amount = 3 },
+	{ kind = "money", amount = 2500 }, { kind = "diamond", amount = 2 },
+}
+function Config.rewardText(r)
+	if r.kind == "money" then return "+" .. Config.fmt(r.amount) .. " монет" end
+	if r.kind == "bricks" then return "+" .. Config.fmt(r.amount) .. " кирпичей" end
+	if r.kind == "gold" then return "Золото x" .. r.amount end
+	if r.kind == "diamond" then return "Алмаз x" .. r.amount end
+	return Config.Boosts[r.boost] .. ", " .. r.amount // 60 .. " мин"
+end
+
+---------------------------------------------------------------- orders (quests)
+Config.Quests = {
+	wall = { text = "Построй стен", goal = 3 },
+	click = { text = "Добудь кирпич вручную", goal = 50 },
+	crate = { text = "Забери ящиков с крана", goal = 2 },
+	trade = { text = "Заключи сделок с барыгами", goal = 2 },
+	lucky = { text = "Поймай удачных ударов", goal = 4 },
+}
+Config.QuestOrder = { "wall", "click", "crate", "trade", "lucky" }
+
+---------------------------------------------------------------- traders
+Config.RestockTime = 300
+-- Odds are shown to the player before buying
+Config.Box = {
+	{ chance = 60, kind = "bricks", amount = 300 },
+	{ chance = 30, kind = "gold", amount = 2 },
+	{ chance = 10, kind = "diamond", amount = 1 },
+}
+-- price in money; perIncome adds seconds of income; sell = trader pays for your item
+Config.Traders = {
+	valera = { name = "Валера", role = "СТРОЙМАТЕРИАЛЫ", line = "Товар честный, сам грузил. Бери, пока не увезли.",
+		color = Color3.fromRGB(226, 128, 52), deals = {
+			{ title = "Поддон кирпичей", desc = "200 кирпичей x твой инструмент", price = 100, perIncome = 20, stock = 3, give = { kind = "bricks", amount = 200 } },
+			{ title = "Золотой кирпич", desc = "Нужен для золотой стены", price = 400, stock = 3, give = { kind = "gold", amount = 1 } },
+			{ title = "Алмаз", desc = "Нужен для алмазной стены", price = 4000, stock = 1, give = { kind = "diamond", amount = 1 } },
+		} },
+	arkady = { name = "Жаб Аркадий", role = "УСКОРИТЕЛИ", line = "Время — деньги. Время у меня есть, деньги у тебя.",
+		color = Color3.fromRGB(78, 168, 92), deals = {
+			{ title = "Двойная добыча", desc = "x2 кирпичи на 5 минут", price = 150, perIncome = 60, stock = 2, give = { kind = "boost", boost = "bricks", amount = 300 } },
+			{ title = "Двойной доход", desc = "x2 деньги на 5 минут", price = 100, perIncome = 120, stock = 2, give = { kind = "boost", boost = "money", amount = 300 } },
+			{ title = "Бригада", desc = "Стройка в 2 раза быстрее, 5 минут", price = 120, perIncome = 40, stock = 2, give = { kind = "boost", boost = "build", amount = 300 } },
+		} },
+	bars = { name = "Кот Барс", role = "СКУПКА И РЕДКОСТИ", line = "Вопросов не задаю. И ты меня здесь не видел.",
+		color = Color3.fromRGB(128, 104, 200), deals = {
+			{ title = "Продать золото", desc = "Отдаёшь 1 золотой кирпич", price = 250, stock = 5, sell = "gold" },
+			{ title = "Продать алмаз", desc = "Отдаёшь 1 алмаз", price = 2500, stock = 2, sell = "diamond" },
+			{ title = "Ящик без накладной", desc = "60% кирпичи, 30% золото x2, 10% алмаз", price = 800, stock = 3, box = true },
+		} },
+}
+Config.TraderOrder = { "valera", "arkady", "bars" }
+
+function Config.epoch(now)
+	return now // Config.RestockTime
+end
+
+-- Price moves by 20% both ways with every restock
+function Config.dealPrice(trader, index, now, income)
+	local deal = Config.Traders[trader].deals[index]
+	local seed = Config.epoch(now) * 7919 + index * 104729 + #trader * 1299709
+	return math.floor((deal.price + income * (deal.perIncome or 0)) * (0.8 + seed % 41 / 100))
+end
+
+---------------------------------------------------------------- sounds
+-- Paste ids of uploaded files from the sounds folder: "rbxassetid://123".
+-- While empty, the built-in Roblox sound is used.
+Config.Sounds = {
+	click = { id = "", builtin = "rbxasset://sounds/clickfast.wav", volume = 0.5 },
+	brick = { id = "", builtin = "rbxasset://sounds/snap.mp3", volume = 0.25 },
+	lucky = { id = "", builtin = "rbxasset://sounds/electronicpingshort.wav", volume = 0.6 },
+	wall = { id = "", builtin = "rbxasset://sounds/switch.wav", volume = 0.6 },
+	floor = { id = "", builtin = "rbxasset://sounds/victory.wav", volume = 0.6 },
+	coins = { id = "", builtin = "rbxasset://sounds/electronicpingshort.wav", volume = 0.5 },
+	error = { id = "", builtin = "rbxasset://sounds/bass.wav", volume = 0.4 },
+	crate = { id = "", builtin = "rbxasset://sounds/collide.wav", volume = 0.7 },
+	open = { id = "", builtin = "rbxasset://sounds/button.wav", volume = 0.4 },
+	reward = { id = "", builtin = "rbxasset://sounds/victory.wav", volume = 0.6 },
+}
 
 -- data.walls is a flat list, 4 per floor. "" marks a missing wall.
 function Config.wallCount(data)
@@ -85,13 +185,17 @@ function Config.floors(data)
 	return n // Config.WallsPerFloor
 end
 
--- Money per second: every wall in a complete (roofed) floor pays
+-- Money per second without boosts: every wall in a complete (roofed) floor pays
 function Config.income(data)
 	local total = 0
 	for i = 1, Config.floors(data) * Config.WallsPerFloor do
 		total += Config.Walls[data.walls[i]].income
 	end
-	return total
+	return total * (1 + (Config.rank(data.best) - 1) * Config.RankBonus)
+end
+
+function Config.boostMult(data, name, now)
+	return (data.boosts[name] or 0) > now and 2 or 1
 end
 
 function Config.toolMult(level)
@@ -198,7 +302,7 @@ air.Color = RGB(200, 220, 240)
 air.Decay = RGB(120, 150, 190)
 air.Parent = Lighting
 local grade = Instance.new("ColorCorrectionEffect")
-grade.Saturation = 0.14
+grade.Saturation = 0.08
 grade.Contrast = 0.06
 grade.Parent = Lighting
 
@@ -275,24 +379,113 @@ for i = 1, 4 do
 	tree(CF(c.X, c.Y, c.Z), 1.5, i)
 end
 
--- Smiling brick in a hard hat
-local function mascot(cf, s, color, hat)
-	local function add(size, offset, col, mat, shape, turn)
-		return part(map, size * s, cf * CF(offset * s) * (turn or CF()), col, mat, shape)
+---------------------------------------------------------------- traders
+-- Each trader stands behind a stall on the plaza, facing the road
+World.traders = {}
+local SKIN = {
+	valera = function(add, ball_)
+		add(V(3, 3.2, 1.9), V(0, 3.6, 0), RGB(232, 120, 40), M.Fabric)
+		for _, y in { 3, 4.2 } do add(V(3.1, 0.35, 2), V(0, y, 0), RGB(236, 226, 130), M.Fabric) end
+		add(V(3.3, 2.5, 2.3), V(0, 6.5, 0), RGB(190, 88, 64), M.Brick)
+		for _, x in { -0.75, 0.75 } do
+			ball_(1, V(x, 6.8, -1.05), WHITE)
+			ball_(0.5, V(x * 0.9, 6.75, -1.45), RGB(30, 28, 34))
+			add(V(1, 0.24, 0.2), V(x, 7.4, -1.2), RGB(70, 34, 26))
+			add(V(0.9, 2.7, 1.1), V(x * 2.7, 3.7, -0.2), RGB(190, 88, 64), M.Brick)
+		end
+		add(V(1.5, 0.35, 0.25), V(0.1, 6, -1.2), RGB(70, 34, 26)) -- moustache
+		ball_(3.1, V(0, 7.6, 0.1), RGB(244, 184, 48))
+		add(V(3.7, 0.3, 3.4), V(0, 7.8, -0.2), RGB(244, 184, 48))
+	end,
+	arkady = function(add, ball_)
+		add(V(3.4, 3.3, 2.2), V(0, 3.6, 0), RGB(38, 42, 58), M.Fabric)
+		add(V(1.1, 2.6, 0.2), V(0, 3.9, -1.1), WHITE, M.Fabric)
+		add(V(0.45, 2, 0.2), V(0, 3.8, -1.22), RGB(190, 48, 56), M.Fabric)
+		local green = RGB(96, 172, 82)
+		add(V(4, 1.9, 2.8), V(0, 6.2, 0), green, M.SmoothPlastic)
+		add(V(3.4, 0.7, 0.3), V(0, 5.7, -1.35), RGB(206, 222, 150))
+		add(V(3.2, 0.14, 0.35), V(0, 6.05, -1.38), RGB(40, 62, 36)) -- mouth
+		for _, x in { -1.15, 1.15 } do
+			ball_(1.5, V(x, 7.3, -0.5), green)
+			ball_(1.1, V(x, 7.35, -0.85), RGB(250, 226, 120))
+			add(V(0.75, 0.2, 0.2), V(x, 7.35, -1.4), RGB(24, 24, 30))
+			add(V(1, 2.8, 1.2), V(x * 1.95, 3.7, -0.2), RGB(38, 42, 58), M.Fabric)
+			ball_(1, V(x * 1.95, 2.3, -0.5), green)
+		end
+		add(V(1.6, 0.2, 1), V(0.9, 5.1, -1.3), RGB(240, 186, 60), M.Metal)
+	end,
+	bars = function(add, ball_)
+		local fur, coat = RGB(120, 124, 138), RGB(120, 92, 62)
+		add(V(3.2, 3.5, 2), V(0, 3.5, 0), coat, M.Leather)
+		add(V(3.5, 0.9, 2.3), V(0, 5, 0), coat:Lerp(BLACK, 0.25), M.Leather)
+		add(V(3, 2.3, 2.3), V(0, 6.5, 0), fur, M.Fabric)
+		add(V(1.3, 0.8, 0.4), V(0, 6, -1.25), RGB(214, 214, 222))
+		add(V(0.45, 0.3, 0.3), V(0, 6.35, -1.45), RGB(214, 120, 130))
+		for _, x in { -1, 1 } do
+			add(V(0.9, 1.1, 0.5), V(x, 8, 0.2), fur, M.Fabric)
+			add(V(1.2, 0.7, 0.3), V(x * 0.72, 6.95, -1.25), RGB(20, 22, 30), M.Glass) -- dark glasses
+			add(V(1.5, 0.08, 0.08), V(x * 1.4, 6.05, -1.3), WHITE)
+			add(V(1, 2.9, 1.2), V(x * 2.1, 3.6, -0.2), coat, M.Leather)
+			ball_(0.95, V(x * 2.1, 2.2, -0.5), fur)
+		end
+		add(V(0.5, 0.16, 0.3), V(0, 7.1, -1.27), RGB(20, 22, 30))
+		add(V(3.3, 0.5, 2.6), V(0, 7.65, -0.1), RGB(52, 54, 70), M.Fabric)
+	end,
+}
+for i, id in Config.TraderOrder do
+	local info = Config.Traders[id]
+	local cf = ANG(0, math.rad(i * 120), 0) * CF(0, 0.5, -25)
+	local dark = info.color:Lerp(BLACK, 0.35)
+	part(map, V(14, 0.6, 9), cf * CF(0, 0.3, 0), RGB(170, 160, 150), M.Cobblestone)
+	local counter = part(map, V(11, 3, 2), cf * CF(0, 2.1, -2.2), RGB(120, 80, 52), M.WoodPlanks)
+	part(map, V(11.8, 0.4, 2.8), cf * CF(0, 3.8, -2.2), RGB(196, 148, 98), M.Wood)
+	part(map, V(11.1, 1, 0.2), cf * CF(0, 2.6, -3.25), info.color, M.Wood)
+	for _, x in { -6, 6 } do
+		for _, z in { -3.4, 3.4 } do
+			part(map, V(0.6, 11, 0.6), cf * CF(x, 6, z), RGB(96, 66, 46), M.Wood)
+		end
 	end
-	add(V(9, 6, 5), V(0, 4.6, 0), color, M.Brick)
-	for _, x in { -1.9, 1.9 } do
-		add(V(2.6, 2.6, 2.6), V(x, 5.5, -1.9), WHITE, nil, "Ball")
-		add(V(1.3, 1.3, 1.3), V(x * 0.85, 5.4, -2.75), RGB(26, 26, 34), nil, "Ball")
-		add(V(1.6, 1.8, 2.6), V(x, 0.9, -0.4), RGB(60, 64, 82))
+	for k = 0, 6 do -- striped awning
+		part(map, V(2, 0.35, 10), cf * CF(-6 + k * 2, 11.6, -0.4) * ANG(-0.16, 0, 0), k % 2 == 0 and info.color or WHITE, M.Fabric)
+		part(map, V(2, 1, 0.3), cf * CF(-6 + k * 2, 10.4, -5.3), k % 2 == 0 and dark or WHITE, M.Fabric)
 	end
-	add(V(3.4, 0.6, 0.3), V(0, 3.2, -2.55), RGB(70, 26, 26))
-	add(V(1, 0.5, 0.35), V(0.5, 3.35, -2.6), WHITE)
-	add(V(6.4, 6.4, 6.4), V(0, 7.7, 0.9), hat, nil, "Ball")
-	add(V(0.5, 8, 8), V(0, 7.9, 0.2), hat, nil, "Cylinder", ANG(0, 0, math.pi / 2))
+	part(map, V(12, 9.5, 0.4), cf * CF(0, 5.4, 3.7), RGB(120, 80, 52), M.WoodPlanks)
+	local board = part(map, V(11, 2.6, 0.5), cf * CF(0, 13.4, -4.6), RGB(34, 38, 56), M.Wood)
+	part(map, V(11.6, 3.1, 0.3), cf * CF(0, 13.4, -4.3), info.color, M.Wood)
+	surfaceText(board, info.role, RGB(255, 222, 150))
+	-- goods on the counter
+	for k = 0, 2 do
+		local at = cf * CF(-4.6 + k * 1.3, 4.5, -2.3)
+		if id == "valera" then
+			part(map, V(1.1, 0.8, 1.9), at, k == 1 and RGB(240, 184, 48) or RGB(196, 88, 64), k == 1 and M.Metal or M.Brick)
+		elseif id == "arkady" then
+			part(map, V(1.3, 0.9, 0.9), at * ANG(0, 0, math.pi / 2), RGB(110, 220, 150), M.Glass, "Cylinder")
+			part(map, V(0.5, 0.45, 0.45), at * CF(0, 0.85, 0) * ANG(0, 0, math.pi / 2), RGB(120, 84, 56), M.Wood, "Cylinder")
+		else
+			part(map, V(0.9, 0.9, 0.9), at * ANG(0.6, 0.8, 0.6), k == 1 and RGB(240, 184, 48) or RGB(96, 200, 236), M.Glass)
+		end
+	end
+	part(map, V(2, 1.6, 2), cf * CF(4.2, 4.8, -2.3), RGB(150, 108, 70), M.WoodPlanks)
+	local npc = Instance.new("Model")
+	npc.Name = "Trader"
+	local at = cf * CF(0, 0.4, 1)
+	local function add(size, offset, color, material)
+		return part(npc, size, at * CF(offset), color, material)
+	end
+	for _, x in { -0.8, 0.8 } do add(V(1.1, 2, 1.2), V(x, 1, 0), RGB(46, 50, 68), M.Fabric) end
+	SKIN[id](add, function(d, offset, color)
+		return part(npc, V(d, d, d), at * CF(offset), color, nil, "Ball")
+	end)
+	npc.Parent = map
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Торговать"
+	prompt.ObjectText = info.name
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Trader", id) -- the client opens the shop window
+	prompt.Parent = counter
+	World.traders[id] = counter
 end
-mascot(ANG(0, math.rad(22.5), 0) * CF(0, 0.5, -26), 1, RGB(206, 92, 66), YELLOW)
-mascot(ANG(0, math.rad(202.5), 0) * CF(0, 0.5, -26), 1, RGB(190, 120, 84), RGB(70, 150, 220))
 
 ---------------------------------------------------------------- crane
 local MAST = 58
@@ -312,7 +505,7 @@ for level = 0, 7 do
 end
 for side = 0, 3 do
 	local board = part(map, V(11, 4, 0.4), ANG(0, side * math.pi / 2 + math.pi / 8, 0) * CF(0, 13, -5), RGB(40, 46, 70))
-	surfaceText(board, "КЛАДИ КИРПИЧ", RGB(255, 196, 70))
+	surfaceText(board, "LAY BRICKS", RGB(255, 196, 70))
 end
 
 local crane = Instance.new("Model")
@@ -402,8 +595,8 @@ end
 ---------------------------------------------------------------- plots
 World.plots = {}
 local ACCENTS = {
-	RGB(214, 72, 64), RGB(236, 132, 44), RGB(66, 152, 220), RGB(92, 176, 84),
-	RGB(150, 100, 214), RGB(224, 96, 156), RGB(44, 172, 166), RGB(92, 104, 200),
+	RGB(168, 62, 56), RGB(206, 124, 52), RGB(58, 116, 176), RGB(74, 136, 82),
+	RGB(116, 86, 164), RGB(176, 82, 112), RGB(44, 136, 136), RGB(66, 78, 128),
 }
 for i, accent in ACCENTS do
 	local f = Instance.new("Folder")
@@ -413,7 +606,7 @@ for i, accent in ACCENTS do
 	local cf = ANG(0, math.rad(i * 45), 0) * CF(0, 0, 75)
 	part(f, V(38, 0.8, 44), cf * CF(0, 0.2, 0), RGB(222, 216, 204), M.Concrete)
 	part(f, V(36, 0.8, 42), cf * CF(0, 0.3, 0), RGB(122, 190, 86), M.Grass)
-	part(f, V(20, 0.8, 20), cf * CF(0, 0.4, 7), RGB(186, 184, 190), M.Cobblestone)
+	part(f, V(24, 0.8, 24), cf * CF(0, 0.4, 7), RGB(186, 184, 190), M.Cobblestone)
 	for k = 0, 5 do -- path to the door
 		part(f, V(5.4, 0.8, 3), cf * CF(0, 0.42, -4.8 - k * 3.4), RGB(214, 190, 156), M.Limestone)
 	end
@@ -439,11 +632,11 @@ for i, accent in ACCENTS do
 	posts(3, V(-9, 0, 21), V(9, 0, 0))
 	-- gate with a name board
 	for _, x in { -6, 6 } do
-		part(f, V(1.8, 10, 1.8), cf * CF(x, 5.4, -21), RGB(196, 92, 68), M.Brick)
-		part(f, V(2.4, 0.6, 2.4), cf * CF(x, 10.6, -21), WHITE, M.Concrete)
-		ball(f, 1.6, cf * CF(x, 11.6, -21), accent)
+		part(f, V(1.8, 11, 1.8), cf * CF(x, 5.9, -21), RGB(196, 92, 68), M.Brick)
+		part(f, V(2.4, 0.6, 2.4), cf * CF(x, 11.6, -21), WHITE, M.Concrete)
+		ball(f, 1.6, cf * CF(x, 12.6, -21), accent)
 	end
-	local board = part(f, V(13, 3.4, 0.7), cf * CF(0, 9, -21), accent, M.Wood)
+	local board = part(f, V(13, 3.4, 0.7), cf * CF(0, 10.2, -21), accent, M.Wood)
 	local boardText = surfaceText(board, "СВОБОДНО")
 	-- brick pallet and cement mixer
 	part(f, V(5, 0.5, 4), cf * CF(13, 1, -13), WOOD, M.WoodPlanks)
@@ -483,11 +676,11 @@ for i, accent in ACCENTS do
 end
 
 ---------------------------------------------------------------- house
-local FLOOR_H, SLAB_H, HOUSE_W = 6.2, 0.6, 16
+local FLOOR_H, SLAB_H, HOUSE_W = 9, 0.6, 20
 local WALL_H, WALL_W = FLOOR_H - SLAB_H, HOUSE_W - 1
-local ROWS = 6
+local ROWS, DOOR_ROWS = 7, 6
 local ROW_H = WALL_H / ROWS
-local DOOR = 2 -- half width; door is 5 rows high
+local DOOR = 2.7 -- half width; the opening is 5.4 x 7.2, a character fits easily
 
 -- Running bond: odd rows are shifted by half a brick
 local function layout(hasDoor)
@@ -496,7 +689,7 @@ local function layout(hasDoor)
 		local x = row % 2 == 0 and -WALL_W / 2 or -WALL_W / 2 - w / 2
 		while x < WALL_W / 2 - 0.01 do
 			local a, b = math.max(x, -WALL_W / 2), math.min(x + w, WALL_W / 2)
-			if hasDoor and row < 5 then
+			if hasDoor and row < DOOR_ROWS then
 				if a < -DOOR then b = math.min(b, -DOOR) elseif b > DOOR then a = math.max(a, DOOR) else b = a end
 			end
 			if b - a > 0.2 then table.insert(out, { a, b, row }) end
@@ -506,7 +699,6 @@ local function layout(hasDoor)
 	return out
 end
 local PLAIN, WITH_DOOR = layout(false), layout(true)
-local MEME_COLORS = { RGB(232, 88, 150), RGB(90, 180, 230), RGB(250, 200, 70), RGB(130, 200, 100) }
 
 local function floorOf(i)
 	return (i - 1) // Config.WallsPerFloor + 1
@@ -548,7 +740,7 @@ function World.growWall(plot, i, id, fraction)
 	local bricks = i == 1 and WITH_DOOR or PLAIN
 	for n = #m:GetChildren() + 1, math.floor(#bricks * fraction + 0.001) do
 		local b = bricks[n]
-		local color = id == "meme" and MEME_COLORS[(n * 7 + i) % 4 + 1] or info.color:Lerp(n % 3 == 0 and BLACK or WHITE, (n * 5 % 4) * 0.05)
+		local color = info.color:Lerp(n % 3 == 0 and BLACK or WHITE, (n * 5 % 4) * 0.05)
 		local p = part(m, V(b[2] - b[1] - 0.12, ROW_H - 0.12, 1.2),
 			cf * CF((b[1] + b[2]) / 2, (b[3] + 0.5) * ROW_H - WALL_H / 2, 0), color, info.material)
 		p.Name = "Brick"
@@ -563,35 +755,39 @@ function World.finishWall(plot, i, id)
 	local m = World.growWall(plot, i, id, 1)
 	local cf = wallCf(plot, i)
 	local mortar = Config.Walls[id].color:Lerp(WHITE, 0.55)
-	local function window(x, y)
-		part(m, V(3.4, 3.2, 0.4), cf * CF(x, y, -0.6), WHITE, M.Wood)
-		part(m, V(2.7, 2.5, 0.3), cf * CF(x, y, -0.7), RGB(112, 176, 214), M.Glass).Reflectance = 0.15
-		part(m, V(0.2, 2.5, 0.3), cf * CF(x, y, -0.78), WHITE, M.Wood)
-		part(m, V(2.7, 0.2, 0.3), cf * CF(x, y + 0.2, -0.78), WHITE, M.Wood)
-		part(m, V(3.8, 0.7, 1), cf * CF(x, y - 1.8, -1), WOOD, M.WoodPlanks)
-		for k = -1, 1 do
-			ball(m, 0.9, cf * CF(x + k * 1.1, y - 1.35, -1.05), k == 0 and FLOWERS[i % 3 + 1] or LEAVES[1], k ~= 0 and M.LeafyGrass or nil)
-		end
+	local function window(x, w)
+		part(m, V(w + 0.8, 5.6, 0.4), cf * CF(x, 0.3, -0.6), WHITE, M.Wood)
+		part(m, V(w, 4.8, 0.3), cf * CF(x, 0.3, -0.7), RGB(104, 158, 192), M.Glass).Reflectance = 0.2
+		part(m, V(0.22, 4.8, 0.3), cf * CF(x, 0.3, -0.78), WHITE, M.Wood)
+		part(m, V(w, 0.22, 0.3), cf * CF(x, 1.1, -0.78), WHITE, M.Wood)
+		part(m, V(w + 1.2, 0.8, 1.1), cf * CF(x, -2.9, -1.05), WOOD, M.WoodPlanks)
+		part(m, V(w + 0.6, 0.7, 0.8), cf * CF(x, -2.3, -1.05), LEAVES[1], M.LeafyGrass)
 	end
 	if i == 1 then -- open doorway, so nobody gets locked inside
+		local doorH, w = ROW_H * DOOR_ROWS, WALL_W / 2 - DOOR
 		for _, x in { -1, 1 } do
-			local w = WALL_W / 2 - DOOR
 			part(m, V(w, WALL_H, 0.9), cf * CF(x * (DOOR + w / 2), 0, 0), mortar, M.Concrete)
-			part(m, V(0.5, ROW_H * 5, 1.6), cf * CF(x * (DOOR + 0.1), -ROW_H / 2, 0), WHITE, M.Wood)
-			window(x * 4.8, 0.3)
+			part(m, V(0.6, doorH, 1.7), cf * CF(x * (DOOR + 0.15), -ROW_H / 2, 0), WHITE, M.Wood)
+			-- open door leaves
+			part(m, V(0.35, doorH - 0.2, 2.5), cf * CF(x * (DOOR + 0.1), -ROW_H / 2, -2) * ANG(0, x * 0.35, 0), plot.accent:Lerp(BLACK, 0.2), M.Wood)
+			window(x * 6.4, 2.8)
 		end
 		part(m, V(DOOR * 2, ROW_H, 0.9), cf * CF(0, WALL_H / 2 - ROW_H / 2, 0), mortar, M.Concrete)
-		part(m, V(5.4, 0.5, 2.6), cf * CF(0, WALL_H / 2 - ROW_H, -1.2) * ANG(-0.25, 0, 0), plot.accent, M.RoofShingles)
+		part(m, V(DOOR * 2 + 1, 0.5, 1.7), cf * CF(0, WALL_H / 2 - ROW_H + 0.25, 0), WHITE, M.Wood)
+		part(m, V(8, 0.5, 3.6), cf * CF(0, WALL_H / 2 - 0.2, -2) * ANG(-0.25, 0, 0), plot.accent, M.RoofShingles)
+		-- interior: wooden floor and a warm lamp
+		part(m, V(HOUSE_W - 2, 0.15, HOUSE_W - 2), plot.houseCf * CF(0, SLAB_H + 0.07, 0), RGB(170, 122, 82), M.WoodPlanks)
+		local lamp = part(m, V(1.6, 1.6, 1.6), plot.houseCf * CF(0, FLOOR_H - 1.6, 0), RGB(255, 224, 160), M.Glass, "Ball")
+		local light = Instance.new("PointLight")
+		light.Color = RGB(255, 214, 150)
+		light.Brightness = 1.2
+		light.Range = 18
+		light.Parent = lamp
 		return
 	end
 	part(m, V(WALL_W, WALL_H, 0.9), cf, mortar, M.Concrete)
-	if id == "meme" then
-		part(m, V(12.6, 3.6, 0.3), cf * CF(0, 0, -0.65), RGB(50, 34, 70))
-		surfaceText(part(m, V(12, 3, 0.3), cf * CF(0, 0, -0.75), RGB(255, 222, 84)), Config.Memes[(i - 1) % #Config.Memes + 1], RGB(50, 34, 70))
-	else
-		window(-3.8, 0.2)
-		window(3.8, 0.2)
-	end
+	window(-4.6, 4)
+	window(4.6, 4)
 end
 
 function World.removeWall(plot, i)
@@ -608,14 +804,14 @@ function World.drawRoof(plot, floors, raised)
 	m.Name = "Roof"
 	local top = floors * FLOOR_H
 	if raised then
-		for _, x in { -6.2, 6.2 } do
-			for _, z in { -6.2, 6.2 } do
+		for _, x in { -8, 8 } do
+			for _, z in { -8, 8 } do
 				part(m, V(0.9, FLOOR_H, 0.9), plot.houseCf * CF(x, top + FLOOR_H / 2, z), WOOD, M.Wood)
 			end
 		end
 		top += FLOOR_H
 	end
-	local w, h = HOUSE_W + 1, 8
+	local w, h = HOUSE_W + 1, 9.5
 	part(m, V(w + 1.4, 0.6, w + 1.4), plot.houseCf * CF(0, top + 0.3, 0), WHITE, M.Concrete)
 	local cf = plot.houseCf * CF(0, top + 0.6 + h / 2, 0)
 	local slope, tilt = math.sqrt(h * h + w * w / 4), math.atan2(h, w / 2)
@@ -690,26 +886,40 @@ local function drawAll(s)
 end
 
 ---------------------------------------------------------------- state
--- kind: nil = message, "big" = important message, "pop" = number over the button
+-- kind: "pop"/"lucky" = number over the button, otherwise a message with that sound
 local function notify(player, text, kind)
 	NotifyEvent:FireClient(player, text, kind)
+end
+
+local function brickMult(d)
+	return Config.toolMult(d.tool) * Config.boostMult(d, "bricks", os.time())
+end
+
+-- Day 1..7 the player would claim today
+local function nextStreak(d, now)
+	return d.day == now // 86400 and d.streak or d.day == now // 86400 - 1 and d.streak % 7 + 1 or 1
 end
 
 local function push(player)
 	local s = sessions[player]
 	if not s then return end
 	local d = s.data
-	local floors, income = Config.floors(d), Config.income(d)
+	local now = os.time()
+	local floors, base = Config.floors(d), Config.income(d)
+	local income = base * Config.boostMult(d, "money", now)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		stats["Этажи"].Value = floors
 		stats["Кирпичи"].Value = math.floor(d.bricks)
 		stats["Деньги"].Value = math.floor(d.money)
 	end
-	s.plot.sign.Text = "Этажей: " .. floors .. "\n+" .. Config.fmt(income) .. " 💰/с"
+	s.plot.sign.Text = Config.Ranks[Config.rank(d.best)][2] .. "\nЭтажей: " .. floors .. "\n+" .. Config.fmt(income) .. " монет/с"
 	StateEvent:FireClient(player, {
 		bricks = d.bricks, money = d.money, gold = d.gold, diamond = d.diamond, tool = d.tool,
 		walls = Config.wallCount(d), floors = floors, income = income, build = d.build,
+		now = now, base = base, best = d.best, boosts = d.boosts, quests = d.quests, brickMult = brickMult(d),
+		used = s.epoch == Config.epoch(now) and s.used or {},
+		daily = d.day ~= now // 86400, streak = nextStreak(d, now),
 	})
 end
 
@@ -722,7 +932,8 @@ if not storeOk then warn("DataStore is unavailable:", storeErr) end
 
 local function newData()
 	-- build = { id, cost, laid } while a wall is growing
-	return { bricks = 0, money = 0, gold = 0, diamond = 0, tool = 0, walls = {}, build = false }
+	return { bricks = 0, money = 0, gold = 0, diamond = 0, tool = 0, walls = {}, build = false,
+		best = 0, boosts = {}, day = 0, streak = 0, quests = {}, done = 0 }
 end
 
 local function retry(fn)
@@ -750,6 +961,48 @@ local function save(player, s)
 end
 
 ---------------------------------------------------------------- actions
+-- Applies a reward and returns its text
+local function give(s, r)
+	local d = s.data
+	if r.kind == "boost" then
+		d.boosts[r.boost] = math.max(d.boosts[r.boost] or 0, os.time()) + r.amount
+		return Config.rewardText(r)
+	end
+	local amount = r.kind == "bricks" and r.amount * Config.toolMult(d.tool) or r.amount
+	d[r.kind] += amount
+	return Config.rewardText({ kind = r.kind, amount = amount })
+end
+
+-- Keeps three different orders active; goals grow slowly with experience
+local function fillQuests(d)
+	while #d.quests < 3 do
+		local free = {}
+		for _, id in Config.QuestOrder do
+			local busy = false
+			for _, q in d.quests do busy = busy or q.id == id end
+			if not busy then table.insert(free, id) end
+		end
+		local id = free[math.random(#free)]
+		table.insert(d.quests, { id = id, have = 0, goal = math.ceil(Config.Quests[id].goal * (1 + math.min(d.done, 40) * 0.05)) })
+	end
+end
+
+local function progress(player, s, id)
+	local d = s.data
+	for i, q in d.quests do
+		if q.id == id then
+			q.have += 1
+			if q.have < q.goal then return end
+			table.remove(d.quests, i)
+			d.done += 1
+			local text = give(s, { kind = "money", amount = math.floor(80 + Config.income(d) * 60) })
+			if d.done % 5 == 0 then text ..= ", " .. give(s, { kind = "gold", amount = 1 }) end
+			fillQuests(d)
+			return notify(player, "Заказ выполнен: " .. text, "reward")
+		end
+	end
+end
+
 local actions = {}
 
 function actions.brick(player, s)
@@ -758,15 +1011,17 @@ function actions.brick(player, s)
 	s.lastClick = now
 	local d = s.data
 	local lucky = math.random() < Config.LuckyChance
-	local gain = Config.Click * Config.toolMult(d.tool) * (lucky and Config.LuckyMult or 1)
+	local gain = Config.Click * brickMult(d) * (lucky and Config.LuckyMult or 1)
 	d.bricks += gain
-	notify(player, (lucky and "УДАЧА! +" or "+") .. Config.fmt(gain), lucky and "lucky" or "pop")
+	notify(player, (lucky and "Удачный удар +" or "+") .. Config.fmt(gain), lucky and "lucky" or "pop")
+	progress(player, s, "click")
+	if lucky then progress(player, s, "lucky") end
 	if math.random() < Config.DiamondChance then
 		d.diamond += 1
-		notify(player, "Нашёл алмаз! 💎")
+		notify(player, "Ты нашёл алмаз", "reward")
 	elseif math.random() < Config.GoldChance then
 		d.gold += 1
-		notify(player, "Нашёл золотой кирпич! 🟨")
+		notify(player, "Ты нашёл золотой кирпич", "reward")
 	end
 end
 
@@ -777,7 +1032,7 @@ function actions.wall(player, s, id)
 	local d = s.data
 	local old = d.build
 	if (not old or old.id ~= id) and info.needs and d[info.needs] < 1 then
-		return notify(player, info.needs == "gold" and "Нужен золотой кирпич 🟨: выпадает с кнопки" or "Нужен алмаз 💎: выпадает с кнопки")
+		return notify(player, info.needs == "gold" and "Нужен золотой кирпич: купи у Валеры или найди в ящике" or "Нужен алмаз: купи у Валеры или найди в ящике", "error")
 	end
 	if old then
 		d.bricks += old.laid
@@ -798,23 +1053,69 @@ function actions.tool(player, s)
 	local d = s.data
 	local tool = Config.Tools[d.tool + 1]
 	if not tool then return end
-	if d.bricks < tool.price then return notify(player, "Не хватает кирпичей 🧱") end
+	if d.bricks < tool.price then return notify(player, "Не хватает кирпичей", "error") end
 	d.bricks -= tool.price
 	d.tool += 1
-	notify(player, tool.name .. ": кирпичи x" .. tool.mult)
+	notify(player, tool.name .. ": кирпичи x" .. tool.mult, "reward")
 end
 
 function actions.reset(player, s)
+	local old = s.data
 	s.data = newData()
+	s.data.day, s.data.streak = old.day, old.streak -- no second daily reward
+	fillQuests(s.data)
 	drawAll(s)
 	notify(player, "Начинаем с нуля")
 end
 
-ActionEvent.OnServerEvent:Connect(function(player, name, arg)
+function actions.daily(player, s)
+	local d, now = s.data, os.time()
+	if d.day == now // 86400 then return end
+	d.streak = nextStreak(d, now)
+	d.day = now // 86400
+	notify(player, "День " .. d.streak .. ": " .. give(s, Config.Daily[d.streak]), "reward")
+end
+
+function actions.deal(player, s, id, index)
+	local trader = type(id) == "string" and Config.Traders[id]
+	local deal = trader and type(index) == "number" and trader.deals[index]
+	if not deal or player:DistanceFromCharacter(World.traders[id].Position) > 30 then return end
+	local d, now = s.data, os.time()
+	if s.epoch ~= Config.epoch(now) then
+		s.epoch, s.used = Config.epoch(now), {}
+	end
+	local key = id .. index
+	if (s.used[key] or 0) >= deal.stock then return notify(player, "Товар закончился, жди завоз", "error") end
+	local price = Config.dealPrice(id, index, now, Config.income(d))
+	local text
+	if deal.sell then
+		if d[deal.sell] < 1 then return notify(player, "Тебе нечего продать", "error") end
+		d[deal.sell] -= 1
+		text = give(s, { kind = "money", amount = price })
+	else
+		if d.money < price then return notify(player, "Не хватает монет", "error") end
+		d.money -= price
+		local reward = deal.give
+		if deal.box then
+			local roll = math.random() * 100
+			for _, r in Config.Box do
+				reward = r
+				roll -= r.chance
+				if roll < 0 then break end
+			end
+		end
+		text = give(s, reward)
+	end
+	s.used[key] = (s.used[key] or 0) + 1
+	notify(player, trader.name .. ": " .. text, "coins")
+	progress(player, s, "trade")
+end
+
+ActionEvent.OnServerEvent:Connect(function(player, name, arg, arg2)
 	local s = sessions[player]
 	local fn = type(name) == "string" and actions[name]
 	if not s or not fn then return end
-	fn(player, s, arg)
+	fn(player, s, arg, arg2)
 	push(player)
 end)
 
@@ -823,7 +1124,7 @@ local function lay(player, s, dt)
 	local d = s.data
 	local b = d.build
 	if not b then return end
-	local amount = math.min(d.bricks, b.cost / Config.BuildTime * dt, b.cost - b.laid)
+	local amount = math.min(d.bricks, b.cost / Config.BuildTime * Config.boostMult(d, "build", os.time()) * dt, b.cost - b.laid)
 	d.bricks -= amount
 	b.laid += amount
 	if b.cost - b.laid > 1e-6 then return drawBuild(s.plot, d) end
@@ -834,11 +1135,16 @@ local function lay(player, s, dt)
 	d.build = false
 	World.finishWall(s.plot, slot, b.id)
 	drawRoof(s.plot, d)
+	progress(player, s, "wall")
 	local floors = Config.floors(d)
-	if floors > before then
-		notify(player, "Этаж " .. floors .. " готов! Доход: +" .. Config.fmt(Config.income(d)) .. " 💰/с", "big")
+	local rank = Config.rank(d.best)
+	d.best = math.max(d.best, floors)
+	if Config.rank(d.best) > rank then
+		notify(player, "Новый ранг: " .. Config.Ranks[Config.rank(d.best)][2] .. ". Доход +10% навсегда", "floor")
+	elseif floors > before then
+		notify(player, "Этаж " .. floors .. " готов! Доход: +" .. Config.fmt(Config.income(d)) .. " монет/с", "floor")
 	else
-		notify(player, "Стена готова!")
+		notify(player, "Стена готова", "wall")
 	end
 end
 
@@ -874,6 +1180,13 @@ local function onJoin(player)
 			if saved[k] ~= nil then data[k] = saved[k] end
 		end
 	end
+	-- Walls that no longer exist in the game become brick ones
+	for i, id in data.walls do
+		if id ~= "" and not Config.Walls[id] then data.walls[i] = "brick" end
+	end
+	if data.build and not Config.Walls[data.build.id] then data.build = false end
+	data.best = math.max(data.best, Config.floors(data))
+	fillQuests(data)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, name in { "Этажи", "Кирпичи", "Деньги" } do
@@ -883,7 +1196,7 @@ local function onJoin(player)
 	end
 	stats.Parent = player
 
-	local s = { data = data, plot = plot, loaded = ok, lastClick = 0 }
+	local s = { data = data, plot = plot, loaded = ok, lastClick = 0, epoch = 0, used = {} }
 	sessions[player] = s
 	drawAll(s)
 	if not ok then
@@ -892,7 +1205,7 @@ local function onJoin(player)
 		local away = math.clamp(os.time() - saved.lastSeen, 0, Config.OfflineCap)
 		local gain = away * Config.Drip * Config.toolMult(data.tool)
 		data.bricks += gain
-		if away >= 60 then notify(player, "Пока тебя не было: +" .. Config.fmt(gain) .. " 🧱") end
+		if away >= 60 then notify(player, "Пока тебя не было: +" .. Config.fmt(gain) .. " кирпичей", "reward") end
 	end
 	push(player)
 end
@@ -938,14 +1251,12 @@ end)
 -- Crane drops: whoever touches the crate first takes it
 local function openCrate(player, kind)
 	local s = sessions[player]
-	local gain = Config.CrateBricks * Config.toolMult(s.data.tool)
-	s.data.bricks += gain
-	local text = "Ящик твой: +" .. Config.fmt(gain) .. " 🧱"
+	local text = "Ящик твой: " .. give(s, { kind = "bricks", amount = Config.CrateBricks })
 	if kind ~= "common" then
-		s.data[kind] += 1
-		text ..= kind == "gold" and " и золотой кирпич 🟨" or " и алмаз 💎"
+		text ..= ", " .. give(s, { kind = kind, amount = 1 })
 	end
-	notify(player, text, "big")
+	notify(player, text, "reward")
+	progress(player, s, "crate")
 	push(player)
 end
 
@@ -981,8 +1292,8 @@ while true do
 	local dt = task.wait(0.25)
 	for player, s in table.clone(sessions) do
 		local d = s.data
-		d.bricks += Config.Drip * Config.toolMult(d.tool) * dt
-		d.money += Config.income(d) * dt
+		d.bricks += Config.Drip * brickMult(d) * dt
+		d.money += Config.income(d) * Config.boostMult(d, "money", os.time()) * dt
 		lay(player, s, dt)
 		push(player)
 	end
@@ -1015,8 +1326,8 @@ local NotifyEvent = ReplicatedStorage:WaitForChild("Notify")
 local player = Players.LocalPlayer
 local RGB, OFF = Color3.fromRGB, UDim2.fromOffset
 local BLACK, WHITE = Color3.new(), Color3.new(1, 1, 1)
-local INK, PANEL, CARD, MUTED = RGB(22, 25, 40), RGB(34, 39, 60), RGB(50, 57, 84), RGB(160, 168, 196)
-local ORANGE, GREEN, GOLD, BLUE, RED = RGB(255, 140, 50), RGB(84, 196, 104), RGB(255, 204, 84), RGB(84, 164, 240), RGB(222, 82, 82)
+local INK, PANEL, CARD, MUTED = RGB(18, 21, 31), RGB(28, 32, 46), RGB(43, 49, 69), RGB(150, 158, 182)
+local ORANGE, GREEN, GOLD, BLUE, RED = RGB(232, 128, 58), RGB(94, 196, 122), RGB(238, 194, 104), RGB(92, 160, 226), RGB(210, 80, 80)
 local state
 
 local gui = Instance.new("ScreenGui")
@@ -1104,6 +1415,33 @@ local function brickIcon(parent, size, pos, color)
 	return box
 end
 
+-- Icons are drawn from frames, so no uploaded images are needed
+local function icon(parent, kind, size, pos)
+	if kind == "brick" then return brickIcon(parent, size, pos, Config.Walls.brick.color) end
+	local box = make("Frame", parent, OFF(size, size), pos)
+	if kind == "coin" then
+		local c = make("Frame", box, UDim2.fromScale(1, 1), nil, GOLD, 50)
+		stroke(c, RGB(168, 116, 40), 1.5)
+		shade(c)
+		stroke(make("Frame", c, UDim2.fromScale(0.56, 0.56), UDim2.fromScale(0.22, 0.22), RGB(250, 218, 138), 50), RGB(196, 144, 60), 1)
+	elseif kind == "gold" then
+		local g = make("Frame", box, UDim2.fromScale(1, 0.62), UDim2.fromScale(0, 0.19), RGB(244, 188, 60), 4)
+		stroke(g, RGB(160, 110, 34), 1.5)
+		shade(g)
+		make("Frame", g, UDim2.fromScale(0.7, 0.2), UDim2.fromScale(0.12, 0.18), RGB(255, 232, 160), 3)
+	elseif kind == "diamond" then
+		local g = make("Frame", box, UDim2.fromScale(0.68, 0.68), UDim2.fromScale(0.16, 0.16), RGB(104, 204, 238), 3)
+		g.Rotation = 45
+		stroke(g, RGB(44, 112, 150), 1.5)
+		make("Frame", g, UDim2.fromScale(0.42, 0.42), UDim2.fromScale(0.12, 0.12), RGB(206, 242, 255), 2)
+	else -- boost, box
+		local c = make("Frame", box, UDim2.fromScale(1, 1), nil, kind == "box" and RGB(150, 108, 70) or RGB(116, 96, 200), 7)
+		shade(c)
+		label(c, kind == "box" and "?" or "x2", UDim2.fromScale(1, 1), nil, math.floor(size * 0.46), WHITE, "Center")
+	end
+	return box
+end
+
 local function press(b)
 	local s = Instance.new("UIScale")
 	s.Parent = b
@@ -1111,6 +1449,25 @@ local function press(b)
 		s.Scale = 0.93
 		TweenService:Create(s, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end)
+end
+
+---------------------------------------------------------------- sounds
+local muted = false
+local sounds = {}
+for name, info in Config.Sounds do
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = info.id ~= "" and info.id or info.builtin
+	s.Volume = info.volume
+	s.Parent = gui
+	sounds[name] = s
+end
+local function sfx(name)
+	local s = sounds[name]
+	if muted or not s then return end
+	s.PlaybackSpeed = 0.94 + math.random() * 0.12 -- small variation, so repeats do not tire
+	s.TimePosition = 0
+	s:Play()
 end
 
 ---------------------------------------------------------------- top hint
@@ -1128,22 +1485,18 @@ left.AnchorPoint = Vector2.new(0, 0.5)
 left.AutomaticSize = Enum.AutomaticSize.Y
 list(left, 6)
 
-local function pill(order, icon, color)
+local function pill(order, kind, color)
 	local p = make("Frame", left, UDim2.new(1, 0, 0, 38), nil, INK, 12)
 	p.BackgroundTransparency = 0.12
 	p.LayoutOrder = order
 	stroke(p, color, 1.5).Transparency = 0.35
-	if icon then
-		label(p, icon, OFF(28, 38), OFF(8, 0), 20, WHITE, "Center")
-	else
-		brickIcon(p, 26, OFF(8, 6), Config.Walls.brick.color)
-	end
+	icon(p, kind, 24, OFF(10, 7))
 	local amount = label(p, "0", OFF(105, 38), OFF(43, 0), 19)
 	local rate = label(p, "", OFF(80, 38), UDim2.new(1, -90, 0, 0), 12, color, "Right")
 	return amount, rate
 end
-local bricksText, bricksRate = pill(1, nil, ORANGE)
-local moneyText, moneyRate = pill(2, "💰", GREEN)
+local bricksText, bricksRate = pill(1, "brick", ORANGE)
+local moneyText, moneyRate = pill(2, "coin", GREEN)
 
 local panel = make("Frame", left, UDim2.new(1, 0, 0, 0), nil, PANEL, 14)
 panel.LayoutOrder = 3
@@ -1159,7 +1512,10 @@ list(panel, 5)
 local header = make("TextButton", panel, UDim2.new(1, 0, 0, 24))
 header.LayoutOrder = 0
 label(header, "СТРОЙКА", OFF(90, 24), OFF(4, 0), 14, GOLD)
-local rareText = label(header, "", UDim2.new(1, -30, 1, 0), nil, 13, WHITE, "Right")
+icon(header, "gold", 16, OFF(100, 4))
+local goldText = label(header, "0", OFF(24, 24), OFF(120, 0), 12)
+icon(header, "diamond", 17, OFF(146, 4))
+local diamondText = label(header, "0", OFF(24, 24), OFF(166, 0), 12)
 local arrow = label(header, "▼", OFF(20, 24), UDim2.new(1, -22, 0, 0), 11, MUTED, "Center")
 local shop = make("Frame", panel, UDim2.new(1, 0, 0, 0))
 shop.LayoutOrder = 1
@@ -1179,10 +1535,13 @@ local function card(color, action, arg)
 	b.LayoutOrder = order
 	shade(b)
 	press(b)
-	b.Activated:Connect(function() ActionEvent:FireServer(action, arg) end)
-	local icon = brickIcon(b, 28, OFF(6, 6), color)
+	b.Activated:Connect(function()
+		sfx("open")
+		ActionEvent:FireServer(action, arg)
+	end)
+	brickIcon(b, 28, OFF(6, 6), color)
 	local c = {
-		button = b, icon = icon, stroke = stroke(b, CARD, 1.5),
+		button = b, stroke = stroke(b, CARD, 1.5),
 		name = label(b, "", OFF(110, 18), OFF(41, 3), 13),
 		price = label(b, "", OFF(110, 16), OFF(41, 20), 12, MUTED),
 		badge = label(make("Frame", b, OFF(50, 22), UDim2.new(1, -56, 0, 9), INK, 8), "", UDim2.fromScale(1, 1), nil, 12, GREEN, "Center"),
@@ -1222,6 +1581,7 @@ local function addBrick()
 	if not state or os.clock() - lastClick < Config.ClickCooldown then return end
 	lastClick = os.clock()
 	ActionEvent:FireServer("brick")
+	sfx("click")
 	brickButton.Position = OFF(20, 36)
 	TweenService:Create(brickButton, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Position = OFF(20, 30) }):Play()
 end
@@ -1233,7 +1593,13 @@ end)
 ---------------------------------------------------------------- reset with confirmation
 local reset = make("TextButton", shop, UDim2.new(1, 0, 0, 20))
 reset.LayoutOrder = 100
-label(reset, "Начать заново", UDim2.fromScale(1, 1), nil, 11, MUTED, "Center")
+label(reset, "Начать заново", OFF(100, 20), OFF(4, 0), 11, MUTED)
+local mute = make("TextButton", reset, OFF(90, 20), UDim2.new(1, -94, 0, 0))
+local muteText = label(mute, "Звук: вкл", UDim2.fromScale(1, 1), nil, 11, MUTED, "Right")
+mute.Activated:Connect(function()
+	muted = not muted
+	muteText.Text = muted and "Звук: выкл" or "Звук: вкл"
+end)
 local confirm = make("Frame", gui, OFF(310, 130), UDim2.fromScale(0.5, 0.45), PANEL, 16)
 confirm.AnchorPoint = Vector2.new(0.5, 0.5)
 confirm.Visible = false
@@ -1272,11 +1638,15 @@ local function pop(value, lucky)
 end
 
 NotifyEvent.OnClientEvent:Connect(function(value, kind)
-	if kind == "pop" or kind == "lucky" then return pop(value, kind == "lucky") end
+	if kind == "pop" or kind == "lucky" then
+		if kind == "lucky" then sfx("lucky") end
+		return pop(value, kind == "lucky")
+	end
 	toastId += 1
 	local id = toastId
 	toastText.Text = value
-	toastStroke.Color = kind == "big" and GOLD or BLUE
+	toastStroke.Color = kind == "error" and RED or (kind == "reward" or kind == "floor" or kind == "coins") and GOLD or BLUE
+	sfx(kind or "open")
 	toast.Visible = true
 	toast.Position = UDim2.new(0.5, 0, 0, 30)
 	TweenService:Create(toast, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, 52) }):Play()
@@ -1285,15 +1655,196 @@ NotifyEvent.OnClientEvent:Connect(function(value, kind)
 	end)
 end)
 
+---------------------------------------------------------------- right column: rank, boosts, orders
+local right = make("Frame", gui, OFF(214, 0), UDim2.new(1, -10, 0.5, 10))
+right.AnchorPoint = Vector2.new(1, 0.5)
+right.AutomaticSize = Enum.AutomaticSize.Y
+list(right, 6)
+
+local rankCard = make("Frame", right, UDim2.new(1, 0, 0, 62), nil, PANEL, 14)
+rankCard.BackgroundTransparency = 0.08
+rankCard.LayoutOrder = 1
+stroke(rankCard, GOLD, 1.5).Transparency = 0.35
+local rankName = label(rankCard, "", OFF(130, 20), OFF(12, 7), 15, GOLD)
+local rankBonus = label(rankCard, "", OFF(70, 20), UDim2.new(1, -82, 0, 7), 12, GREEN, "Right")
+local rankNext = label(rankCard, "", OFF(190, 14), OFF(12, 27), 11, MUTED)
+local rankBar = make("Frame", rankCard, UDim2.new(1, -24, 0, 7), OFF(12, 46), INK, 4)
+local rankFill = make("Frame", rankBar, UDim2.fromScale(0, 1), nil, GOLD, 4)
+
+local boostCards = {}
+for i, id in { "bricks", "money", "build" } do
+	local b = make("Frame", right, UDim2.new(1, 0, 0, 28), nil, RGB(72, 60, 128), 9)
+	b.LayoutOrder = 1 + i
+	b.Visible = false
+	label(b, Config.Boosts[id], OFF(150, 28), OFF(12, 0), 12)
+	boostCards[id] = { frame = b, time = label(b, "", OFF(50, 28), UDim2.new(1, -60, 0, 0), 12, GOLD, "Right") }
+end
+
+local orders = make("Frame", right, UDim2.new(1, 0, 0, 162), nil, PANEL, 14)
+orders.BackgroundTransparency = 0.08
+orders.LayoutOrder = 10
+stroke(orders, INK, 2)
+label(orders, "ЗАКАЗЫ", OFF(100, 24), OFF(12, 5), 14, GOLD)
+local orderRows = {}
+for i = 1, 3 do
+	local row = make("Frame", orders, UDim2.new(1, -14, 0, 38), OFF(7, 30 + (i - 1) * 43), CARD, 9)
+	local track = make("Frame", row, UDim2.new(1, -20, 0, 5), OFF(10, 27), INK, 3)
+	orderRows[i] = {
+		text = label(row, "", OFF(150, 20), OFF(10, 4), 11),
+		count = label(row, "", OFF(50, 20), UDim2.new(1, -60, 0, 4), 11, GOLD, "Right"),
+		fill = make("Frame", track, UDim2.fromScale(0, 1), nil, GREEN, 3),
+	}
+end
+
+---------------------------------------------------------------- windows
+local function clock(seconds)
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
+end
+
+local function window(w, h, color)
+	local f = make("Frame", gui, OFF(w, h), UDim2.fromScale(0.5, 0.46), PANEL, 18)
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Visible = false
+	f.Active = true
+	local s = stroke(f, color, 2)
+	return f, s
+end
+local function show(f)
+	f.Visible = true
+	f.Position = UDim2.fromScale(0.5, 0.5)
+	TweenService:Create(f, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.5, 0.46) }):Play()
+	sfx("open")
+end
+
+-- Trader window
+local trade, tradeStroke = window(470, 318, GOLD)
+trade.Name = "Trade"
+local tradeHead = make("Frame", trade, UDim2.new(1, 0, 0, 74), nil, GOLD, 18)
+shade(tradeHead)
+local tradeName = label(tradeHead, "", OFF(280, 24), OFF(20, 10), 20)
+local tradeLine = label(tradeHead, "", OFF(420, 18), OFF(20, 36), 12, RGB(250, 244, 230))
+local tradeTimer = label(trade, "", OFF(300, 20), OFF(20, 288), 12, MUTED)
+local tradeMoney = label(trade, "", OFF(140, 20), UDim2.new(1, -160, 0, 288), 13, GOLD, "Right")
+local function closeButton(f, callback)
+	local x = make("TextButton", f, OFF(30, 30), UDim2.new(1, -42, 0, 12), INK, 10)
+	label(x, "X", UDim2.fromScale(1, 1), nil, 14, WHITE, "Center")
+	x.Activated:Connect(callback)
+end
+local trader
+local function closeTrade()
+	trader = nil
+	trade.Visible = false
+end
+closeButton(trade, closeTrade)
+local dealRows = {}
+for i = 1, 3 do
+	local row = make("Frame", trade, UDim2.new(1, -28, 0, 60), OFF(14, 84 + (i - 1) * 67), CARD, 12)
+	shade(row)
+	local buy = make("TextButton", row, OFF(104, 38), UDim2.new(1, -114, 0.5, -19), GREEN, 10)
+	shade(buy)
+	press(buy)
+	icon(buy, "coin", 18, OFF(10, 10))
+	buy.Activated:Connect(function()
+		if trader then ActionEvent:FireServer("deal", trader, i) end
+	end)
+	dealRows[i] = {
+		row = row, buy = buy, price = label(buy, "", OFF(68, 38), OFF(33, 0), 14),
+		title = label(row, "", OFF(200, 20), OFF(60, 8), 14),
+		desc = label(row, "", OFF(250, 16), OFF(60, 27), 11, MUTED),
+		stock = label(row, "", OFF(200, 14), OFF(60, 42), 10, BLUE),
+	}
+end
+
+local function updateTrade()
+	local s = state
+	if not trader or not s then return end
+	tradeTimer.Text = "Новый завоз через " .. clock(Config.RestockTime - s.now % Config.RestockTime)
+	tradeMoney.Text = Config.fmt(s.money) .. " монет"
+	for i, r in dealRows do
+		local deal = Config.Traders[trader].deals[i]
+		local price = Config.dealPrice(trader, i, s.now, s.base)
+		local stock = deal.stock - (s.used[trader .. i] or 0)
+		local ok = stock > 0 and (deal.sell and s[deal.sell] > 0 or not deal.sell and s.money >= price)
+		r.price.Text = (deal.sell and "+" or "") .. Config.fmt(price)
+		r.stock.Text = stock > 0 and "Осталось: " .. stock or "Закончилось"
+		r.buy.BackgroundColor3 = ok and RGB(58, 146, 86) or RGB(78, 84, 104)
+	end
+end
+
+local daily -- window, created below
+local function openTrade(id)
+	trader = id
+	daily.Visible = false
+	local info = Config.Traders[id]
+	tradeHead.BackgroundColor3 = info.color
+	tradeStroke.Color = info.color
+	tradeName.Text = info.name
+	tradeLine.Text = info.line
+	for i, r in dealRows do
+		local deal = info.deals[i]
+		if r.icon then r.icon:Destroy() end
+		local kind = deal.box and "box" or deal.sell or deal.give.kind
+		r.icon = icon(r.row, kind == "bricks" and "brick" or kind, 36, OFF(12, 12))
+		r.title.Text = deal.title
+		r.desc.Text = deal.desc
+	end
+	updateTrade()
+	show(trade)
+end
+game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+	local id = prompt:GetAttribute("Trader")
+	if id then openTrade(id) end
+end)
+-- Close when the player walks away
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		if trader then
+			for _, o in workspace.Map:GetDescendants() do
+				if o:IsA("ProximityPrompt") and o:GetAttribute("Trader") == trader then
+					if player:DistanceFromCharacter(o.Parent.Position) > 24 then closeTrade() end
+					break
+				end
+			end
+		end
+	end
+end)
+
+-- Daily reward
+daily = window(560, 214, GOLD)
+daily.Name = "Daily"
+label(daily, "ЕЖЕДНЕВНАЯ НАГРАДА", OFF(400, 26), OFF(20, 12), 19, GOLD)
+label(daily, "Заходи каждый день: на седьмой ждут алмазы", OFF(440, 18), OFF(20, 38), 12, MUTED)
+local dayCards = {}
+for i, reward in Config.Daily do
+	local c = make("Frame", daily, OFF(70, 88), OFF(17 + (i - 1) * 76, 66), CARD, 11)
+	label(c, "День " .. i, UDim2.new(1, 0, 0, 20), OFF(0, 3), 11, MUTED, "Center")
+	icon(c, reward.kind == "money" and "coin" or reward.kind, 28, OFF(21, 25))
+	label(c, reward.kind == "boost" and reward.amount // 60 .. " мин" or "x" .. reward.amount, UDim2.new(1, 0, 0, 20), OFF(0, 60), 12, WHITE, "Center")
+	dayCards[i] = { frame = c, stroke = stroke(c, CARD, 2) }
+end
+local claim = make("TextButton", daily, OFF(200, 38), UDim2.new(0.5, -100, 0, 165), RGB(58, 146, 86), 12)
+shade(claim)
+press(claim)
+label(claim, "ЗАБРАТЬ", UDim2.fromScale(1, 1), nil, 15, WHITE, "Center")
+local dailyShown = false
+claim.Activated:Connect(function()
+	daily.Visible = false
+	ActionEvent:FireServer("daily")
+end)
+closeButton(daily, function() daily.Visible = false end)
+
 ---------------------------------------------------------------- state
 local function hintFor(s)
 	local tool = Config.Tools[s.tool + 1]
-	if s.walls == 0 and not s.build then return "Нажми «Кирпич» в меню слева: начнётся стена" end
-	if (workspace:GetAttribute("Crates") or 0) > 0 then return "Кран сбросил ящик! Беги в центр, пока не забрали", true end
+	if s.walls == 0 and not s.build then return "Выбери «Кирпич» в меню слева: начнётся первая стена" end
+	if (workspace:GetAttribute("Crates") or 0) > 0 then return "Кран сбросил ящик на площади. Успей забрать первым", true end
 	if tool and s.bricks >= tool.price and s.floors > 0 then return "Хватает кирпичей: купи «" .. tool.name .. "»" end
-	if s.build then return "Стена растёт сама. Жми КИРПИЧ, чтобы быстрее" end
+	if s.build then return "Стена растёт сама. Добывай кирпич, чтобы ускорить" end
 	if s.floors == 0 then return "Ещё стен до крыши: " .. (4 - s.walls) .. ". Без крыши денег нет" end
-	return "Стен до этажа " .. (s.floors + 1) .. ": " .. (4 - s.walls % 4) .. ". Будь выше соседей"
+	if s.money >= 400 and s.now % 20 < 10 then return "Есть монеты: загляни к барыгам на площади" end
+	return "Стен до этажа " .. (s.floors + 1) .. ": " .. (4 - s.walls % 4) .. ""
 end
 
 StateEvent.OnClientEvent:Connect(function(s)
@@ -1302,10 +1853,44 @@ StateEvent.OnClientEvent:Connect(function(s)
 	hintText.Text = value
 	hintStroke.Color = urgent and GOLD or ORANGE
 	bricksText.Text = Config.fmt(s.bricks)
-	bricksRate.Text = "+" .. Config.fmt(Config.Drip * Config.toolMult(s.tool)) .. "/с"
+	bricksRate.Text = "+" .. Config.fmt(Config.Drip * s.brickMult) .. "/с"
 	moneyText.Text = Config.fmt(s.money)
 	moneyRate.Text = "+" .. Config.fmt(s.income) .. "/с"
-	rareText.Text = "🟨 " .. s.gold .. "  💎 " .. s.diamond
+	goldText.Text = tostring(s.gold)
+	diamondText.Text = tostring(s.diamond)
+
+	local rank = Config.rank(s.best)
+	local current, following = Config.Ranks[rank], Config.Ranks[rank + 1]
+	rankName.Text = current[2]
+	rankBonus.Text = "+" .. math.floor((rank - 1) * Config.RankBonus * 100 + 0.5) .. "%"
+	rankNext.Text = following and following[2] .. ": " .. s.best .. " из " .. following[1] .. " этажей" or "Высший ранг"
+	rankFill.Size = UDim2.fromScale(following and (s.best - current[1]) / (following[1] - current[1]) or 1, 1)
+	for id, b in boostCards do
+		local time = (s.boosts[id] or 0) - s.now
+		b.frame.Visible = time > 0
+		b.time.Text = clock(time)
+	end
+	for i, row in orderRows do
+		local q = s.quests[i]
+		if q then
+			row.text.Text = Config.Quests[q.id].text
+			row.count.Text = q.have .. "/" .. q.goal
+			row.fill.Size = UDim2.fromScale(q.have / q.goal, 1)
+		end
+	end
+	updateTrade()
+	if s.daily and not dailyShown then
+		dailyShown = true
+		for i, c in dayCards do
+			c.stroke.Color = i == s.streak and GOLD or i < s.streak and GREEN or CARD
+			c.frame.BackgroundTransparency = i < s.streak and 0.5 or 0
+		end
+		closeTrade()
+		show(daily)
+	elseif not s.daily then
+		dailyShown = false
+		daily.Visible = false
+	end
 
 	local build = s.build
 	bar.Visible = build and true or false
@@ -1317,10 +1902,10 @@ StateEvent.OnClientEvent:Connect(function(s)
 		local info = Config.Walls[id]
 		local active = build and build.id == id
 		local ready = not build and (not info.needs or s[info.needs] > 0)
-		local extra = info.needs == "gold" and " + 🟨" or info.needs == "diamond" and " + 💎" or ""
-		c.price.Text = active and "Нажми: отменить" or Config.fmt(Config.wallPrice(id, s.walls)) .. " 🧱" .. extra
-		c.badge.Text = "+" .. info.income .. " 💰"
-		c.button.BackgroundColor3 = active and RGB(120, 76, 40) or CARD
+		local extra = info.needs == "gold" and " + золото" or info.needs == "diamond" and " + алмаз" or ""
+		c.price.Text = active and "Нажми: отменить" or Config.fmt(Config.wallPrice(id, s.walls)) .. extra
+		c.badge.Text = "+" .. info.income .. "/с"
+		c.button.BackgroundColor3 = active and RGB(104, 70, 44) or CARD
 		c.stroke.Color = active and ORANGE or ready and GREEN or CARD
 		c.name.TextColor3 = (active or ready) and WHITE or MUTED
 	end
@@ -1328,7 +1913,7 @@ StateEvent.OnClientEvent:Connect(function(s)
 	toolCard.button.Visible = tool ~= nil
 	if tool then
 		toolCard.name.Text = tool.name
-		toolCard.price.Text = Config.fmt(tool.price) .. " 🧱"
+		toolCard.price.Text = Config.fmt(tool.price) .. " кирпичей"
 		toolCard.badge.Text = "x" .. tool.mult
 		toolCard.stroke.Color = s.bricks >= tool.price and GOLD or CARD
 	end
@@ -1338,11 +1923,36 @@ end)
 -- Only for bricks that appear after the house has loaded
 local ready = false
 task.delay(4, function() ready = true end)
+local lastBrickSound = 0
 workspace.DescendantAdded:Connect(function(o)
+	if o.Name == "Crate" then
+		task.delay(0.6, sfx, "crate")
+	end
 	if not ready or o.Name ~= "Brick" or not o:IsA("BasePart") then return end
+	if os.clock() - lastBrickSound > 0.12 and player:DistanceFromCharacter(o.Position) < 60 then
+		lastBrickSound = os.clock()
+		task.delay(0.12, sfx, "brick")
+	end
 	local target = o.CFrame
 	o.CFrame = target + Vector3.new(0, 5, 0)
 	TweenService:Create(o, TweenInfo.new(0.35, Enum.EasingStyle.Bounce), { CFrame = target }):Play()
+end)
+
+---------------------------------------------------------------- traders breathe a little
+local npcs = {}
+task.spawn(function()
+	local map = workspace:WaitForChild("Map")
+	task.wait(3) -- let the map replicate
+	for _, o in map:GetChildren() do
+		if o.Name == "Trader" then table.insert(npcs, { model = o, base = o:GetPivot() }) end
+	end
+	while true do
+		task.wait()
+		for i, n in npcs do
+			local t = os.clock() * 1.6 + i * 2
+			n.model:PivotTo(n.base * CFrame.new(0, math.sin(t) * 0.09, 0) * CFrame.Angles(0, math.sin(t * 0.45) * 0.14, 0))
+		end
+	end
 end)
 ]]></string>
         </Properties>

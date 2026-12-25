@@ -43,26 +43,40 @@ local function drawAll(s)
 end
 
 ---------------------------------------------------------------- state
--- kind: nil = message, "big" = important message, "pop" = number over the button
+-- kind: "pop"/"lucky" = number over the button, otherwise a message with that sound
 local function notify(player, text, kind)
 	NotifyEvent:FireClient(player, text, kind)
+end
+
+local function brickMult(d)
+	return Config.toolMult(d.tool) * Config.boostMult(d, "bricks", os.time())
+end
+
+-- Day 1..7 the player would claim today
+local function nextStreak(d, now)
+	return d.day == now // 86400 and d.streak or d.day == now // 86400 - 1 and d.streak % 7 + 1 or 1
 end
 
 local function push(player)
 	local s = sessions[player]
 	if not s then return end
 	local d = s.data
-	local floors, income = Config.floors(d), Config.income(d)
+	local now = os.time()
+	local floors, base = Config.floors(d), Config.income(d)
+	local income = base * Config.boostMult(d, "money", now)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		stats["Этажи"].Value = floors
 		stats["Кирпичи"].Value = math.floor(d.bricks)
 		stats["Деньги"].Value = math.floor(d.money)
 	end
-	s.plot.sign.Text = "Этажей: " .. floors .. "\n+" .. Config.fmt(income) .. " 💰/с"
+	s.plot.sign.Text = Config.Ranks[Config.rank(d.best)][2] .. "\nЭтажей: " .. floors .. "\n+" .. Config.fmt(income) .. " монет/с"
 	StateEvent:FireClient(player, {
 		bricks = d.bricks, money = d.money, gold = d.gold, diamond = d.diamond, tool = d.tool,
 		walls = Config.wallCount(d), floors = floors, income = income, build = d.build,
+		now = now, base = base, best = d.best, boosts = d.boosts, quests = d.quests, brickMult = brickMult(d),
+		used = s.epoch == Config.epoch(now) and s.used or {},
+		daily = d.day ~= now // 86400, streak = nextStreak(d, now),
 	})
 end
 
@@ -75,7 +89,8 @@ if not storeOk then warn("DataStore is unavailable:", storeErr) end
 
 local function newData()
 	-- build = { id, cost, laid } while a wall is growing
-	return { bricks = 0, money = 0, gold = 0, diamond = 0, tool = 0, walls = {}, build = false }
+	return { bricks = 0, money = 0, gold = 0, diamond = 0, tool = 0, walls = {}, build = false,
+		best = 0, boosts = {}, day = 0, streak = 0, quests = {}, done = 0 }
 end
 
 local function retry(fn)
@@ -103,6 +118,48 @@ local function save(player, s)
 end
 
 ---------------------------------------------------------------- actions
+-- Applies a reward and returns its text
+local function give(s, r)
+	local d = s.data
+	if r.kind == "boost" then
+		d.boosts[r.boost] = math.max(d.boosts[r.boost] or 0, os.time()) + r.amount
+		return Config.rewardText(r)
+	end
+	local amount = r.kind == "bricks" and r.amount * Config.toolMult(d.tool) or r.amount
+	d[r.kind] += amount
+	return Config.rewardText({ kind = r.kind, amount = amount })
+end
+
+-- Keeps three different orders active; goals grow slowly with experience
+local function fillQuests(d)
+	while #d.quests < 3 do
+		local free = {}
+		for _, id in Config.QuestOrder do
+			local busy = false
+			for _, q in d.quests do busy = busy or q.id == id end
+			if not busy then table.insert(free, id) end
+		end
+		local id = free[math.random(#free)]
+		table.insert(d.quests, { id = id, have = 0, goal = math.ceil(Config.Quests[id].goal * (1 + math.min(d.done, 40) * 0.05)) })
+	end
+end
+
+local function progress(player, s, id)
+	local d = s.data
+	for i, q in d.quests do
+		if q.id == id then
+			q.have += 1
+			if q.have < q.goal then return end
+			table.remove(d.quests, i)
+			d.done += 1
+			local text = give(s, { kind = "money", amount = math.floor(80 + Config.income(d) * 60) })
+			if d.done % 5 == 0 then text ..= ", " .. give(s, { kind = "gold", amount = 1 }) end
+			fillQuests(d)
+			return notify(player, "Заказ выполнен: " .. text, "reward")
+		end
+	end
+end
+
 local actions = {}
 
 function actions.brick(player, s)
@@ -111,15 +168,17 @@ function actions.brick(player, s)
 	s.lastClick = now
 	local d = s.data
 	local lucky = math.random() < Config.LuckyChance
-	local gain = Config.Click * Config.toolMult(d.tool) * (lucky and Config.LuckyMult or 1)
+	local gain = Config.Click * brickMult(d) * (lucky and Config.LuckyMult or 1)
 	d.bricks += gain
-	notify(player, (lucky and "УДАЧА! +" or "+") .. Config.fmt(gain), lucky and "lucky" or "pop")
+	notify(player, (lucky and "Удачный удар +" or "+") .. Config.fmt(gain), lucky and "lucky" or "pop")
+	progress(player, s, "click")
+	if lucky then progress(player, s, "lucky") end
 	if math.random() < Config.DiamondChance then
 		d.diamond += 1
-		notify(player, "Нашёл алмаз! 💎")
+		notify(player, "Ты нашёл алмаз", "reward")
 	elseif math.random() < Config.GoldChance then
 		d.gold += 1
-		notify(player, "Нашёл золотой кирпич! 🟨")
+		notify(player, "Ты нашёл золотой кирпич", "reward")
 	end
 end
 
@@ -130,7 +189,7 @@ function actions.wall(player, s, id)
 	local d = s.data
 	local old = d.build
 	if (not old or old.id ~= id) and info.needs and d[info.needs] < 1 then
-		return notify(player, info.needs == "gold" and "Нужен золотой кирпич 🟨: выпадает с кнопки" or "Нужен алмаз 💎: выпадает с кнопки")
+		return notify(player, info.needs == "gold" and "Нужен золотой кирпич: купи у Валеры или найди в ящике" or "Нужен алмаз: купи у Валеры или найди в ящике", "error")
 	end
 	if old then
 		d.bricks += old.laid
@@ -151,23 +210,69 @@ function actions.tool(player, s)
 	local d = s.data
 	local tool = Config.Tools[d.tool + 1]
 	if not tool then return end
-	if d.bricks < tool.price then return notify(player, "Не хватает кирпичей 🧱") end
+	if d.bricks < tool.price then return notify(player, "Не хватает кирпичей", "error") end
 	d.bricks -= tool.price
 	d.tool += 1
-	notify(player, tool.name .. ": кирпичи x" .. tool.mult)
+	notify(player, tool.name .. ": кирпичи x" .. tool.mult, "reward")
 end
 
 function actions.reset(player, s)
+	local old = s.data
 	s.data = newData()
+	s.data.day, s.data.streak = old.day, old.streak -- no second daily reward
+	fillQuests(s.data)
 	drawAll(s)
 	notify(player, "Начинаем с нуля")
 end
 
-ActionEvent.OnServerEvent:Connect(function(player, name, arg)
+function actions.daily(player, s)
+	local d, now = s.data, os.time()
+	if d.day == now // 86400 then return end
+	d.streak = nextStreak(d, now)
+	d.day = now // 86400
+	notify(player, "День " .. d.streak .. ": " .. give(s, Config.Daily[d.streak]), "reward")
+end
+
+function actions.deal(player, s, id, index)
+	local trader = type(id) == "string" and Config.Traders[id]
+	local deal = trader and type(index) == "number" and trader.deals[index]
+	if not deal or player:DistanceFromCharacter(World.traders[id].Position) > 30 then return end
+	local d, now = s.data, os.time()
+	if s.epoch ~= Config.epoch(now) then
+		s.epoch, s.used = Config.epoch(now), {}
+	end
+	local key = id .. index
+	if (s.used[key] or 0) >= deal.stock then return notify(player, "Товар закончился, жди завоз", "error") end
+	local price = Config.dealPrice(id, index, now, Config.income(d))
+	local text
+	if deal.sell then
+		if d[deal.sell] < 1 then return notify(player, "Тебе нечего продать", "error") end
+		d[deal.sell] -= 1
+		text = give(s, { kind = "money", amount = price })
+	else
+		if d.money < price then return notify(player, "Не хватает монет", "error") end
+		d.money -= price
+		local reward = deal.give
+		if deal.box then
+			local roll = math.random() * 100
+			for _, r in Config.Box do
+				reward = r
+				roll -= r.chance
+				if roll < 0 then break end
+			end
+		end
+		text = give(s, reward)
+	end
+	s.used[key] = (s.used[key] or 0) + 1
+	notify(player, trader.name .. ": " .. text, "coins")
+	progress(player, s, "trade")
+end
+
+ActionEvent.OnServerEvent:Connect(function(player, name, arg, arg2)
 	local s = sessions[player]
 	local fn = type(name) == "string" and actions[name]
 	if not s or not fn then return end
-	fn(player, s, arg)
+	fn(player, s, arg, arg2)
 	push(player)
 end)
 
@@ -176,7 +281,7 @@ local function lay(player, s, dt)
 	local d = s.data
 	local b = d.build
 	if not b then return end
-	local amount = math.min(d.bricks, b.cost / Config.BuildTime * dt, b.cost - b.laid)
+	local amount = math.min(d.bricks, b.cost / Config.BuildTime * Config.boostMult(d, "build", os.time()) * dt, b.cost - b.laid)
 	d.bricks -= amount
 	b.laid += amount
 	if b.cost - b.laid > 1e-6 then return drawBuild(s.plot, d) end
@@ -187,11 +292,16 @@ local function lay(player, s, dt)
 	d.build = false
 	World.finishWall(s.plot, slot, b.id)
 	drawRoof(s.plot, d)
+	progress(player, s, "wall")
 	local floors = Config.floors(d)
-	if floors > before then
-		notify(player, "Этаж " .. floors .. " готов! Доход: +" .. Config.fmt(Config.income(d)) .. " 💰/с", "big")
+	local rank = Config.rank(d.best)
+	d.best = math.max(d.best, floors)
+	if Config.rank(d.best) > rank then
+		notify(player, "Новый ранг: " .. Config.Ranks[Config.rank(d.best)][2] .. ". Доход +10% навсегда", "floor")
+	elseif floors > before then
+		notify(player, "Этаж " .. floors .. " готов! Доход: +" .. Config.fmt(Config.income(d)) .. " монет/с", "floor")
 	else
-		notify(player, "Стена готова!")
+		notify(player, "Стена готова", "wall")
 	end
 end
 
@@ -227,6 +337,13 @@ local function onJoin(player)
 			if saved[k] ~= nil then data[k] = saved[k] end
 		end
 	end
+	-- Walls that no longer exist in the game become brick ones
+	for i, id in data.walls do
+		if id ~= "" and not Config.Walls[id] then data.walls[i] = "brick" end
+	end
+	if data.build and not Config.Walls[data.build.id] then data.build = false end
+	data.best = math.max(data.best, Config.floors(data))
+	fillQuests(data)
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
 	for _, name in { "Этажи", "Кирпичи", "Деньги" } do
@@ -236,7 +353,7 @@ local function onJoin(player)
 	end
 	stats.Parent = player
 
-	local s = { data = data, plot = plot, loaded = ok, lastClick = 0 }
+	local s = { data = data, plot = plot, loaded = ok, lastClick = 0, epoch = 0, used = {} }
 	sessions[player] = s
 	drawAll(s)
 	if not ok then
@@ -245,7 +362,7 @@ local function onJoin(player)
 		local away = math.clamp(os.time() - saved.lastSeen, 0, Config.OfflineCap)
 		local gain = away * Config.Drip * Config.toolMult(data.tool)
 		data.bricks += gain
-		if away >= 60 then notify(player, "Пока тебя не было: +" .. Config.fmt(gain) .. " 🧱") end
+		if away >= 60 then notify(player, "Пока тебя не было: +" .. Config.fmt(gain) .. " кирпичей", "reward") end
 	end
 	push(player)
 end
@@ -291,14 +408,12 @@ end)
 -- Crane drops: whoever touches the crate first takes it
 local function openCrate(player, kind)
 	local s = sessions[player]
-	local gain = Config.CrateBricks * Config.toolMult(s.data.tool)
-	s.data.bricks += gain
-	local text = "Ящик твой: +" .. Config.fmt(gain) .. " 🧱"
+	local text = "Ящик твой: " .. give(s, { kind = "bricks", amount = Config.CrateBricks })
 	if kind ~= "common" then
-		s.data[kind] += 1
-		text ..= kind == "gold" and " и золотой кирпич 🟨" or " и алмаз 💎"
+		text ..= ", " .. give(s, { kind = kind, amount = 1 })
 	end
-	notify(player, text, "big")
+	notify(player, text, "reward")
+	progress(player, s, "crate")
 	push(player)
 end
 
@@ -334,8 +449,8 @@ while true do
 	local dt = task.wait(0.25)
 	for player, s in table.clone(sessions) do
 		local d = s.data
-		d.bricks += Config.Drip * Config.toolMult(d.tool) * dt
-		d.money += Config.income(d) * dt
+		d.bricks += Config.Drip * brickMult(d) * dt
+		d.money += Config.income(d) * Config.boostMult(d, "money", os.time()) * dt
 		lay(player, s, dt)
 		push(player)
 	end

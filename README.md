@@ -10,3 +10,8 @@
 | `src/GameGui.client.lua` | LocalScript `GameGui` | StarterPlayer → StarterPlayerScripts |
 
 Настройки: максимум 8 игроков на сервере; Security → Enable Studio Access to API Services (для сохранений).
+
+## Звуки
+
+Папка `sounds` — оригинальные эффекты (генератор: `tools/make_sounds.py`). Загрузи их через Asset Manager → Audio
+и вставь id в `Config.Sounds`: `id = "rbxassetid://123"`. Пока id пустой, играет встроенный звук Roblox.

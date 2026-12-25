@@ -76,7 +76,7 @@ air.Color = RGB(200, 220, 240)
 air.Decay = RGB(120, 150, 190)
 air.Parent = Lighting
 local grade = Instance.new("ColorCorrectionEffect")
-grade.Saturation = 0.14
+grade.Saturation = 0.08
 grade.Contrast = 0.06
 grade.Parent = Lighting
 
@@ -153,24 +153,113 @@ for i = 1, 4 do
 	tree(CF(c.X, c.Y, c.Z), 1.5, i)
 end
 
--- Smiling brick in a hard hat
-local function mascot(cf, s, color, hat)
-	local function add(size, offset, col, mat, shape, turn)
-		return part(map, size * s, cf * CF(offset * s) * (turn or CF()), col, mat, shape)
+---------------------------------------------------------------- traders
+-- Each trader stands behind a stall on the plaza, facing the road
+World.traders = {}
+local SKIN = {
+	valera = function(add, ball_)
+		add(V(3, 3.2, 1.9), V(0, 3.6, 0), RGB(232, 120, 40), M.Fabric)
+		for _, y in { 3, 4.2 } do add(V(3.1, 0.35, 2), V(0, y, 0), RGB(236, 226, 130), M.Fabric) end
+		add(V(3.3, 2.5, 2.3), V(0, 6.5, 0), RGB(190, 88, 64), M.Brick)
+		for _, x in { -0.75, 0.75 } do
+			ball_(1, V(x, 6.8, -1.05), WHITE)
+			ball_(0.5, V(x * 0.9, 6.75, -1.45), RGB(30, 28, 34))
+			add(V(1, 0.24, 0.2), V(x, 7.4, -1.2), RGB(70, 34, 26))
+			add(V(0.9, 2.7, 1.1), V(x * 2.7, 3.7, -0.2), RGB(190, 88, 64), M.Brick)
+		end
+		add(V(1.5, 0.35, 0.25), V(0.1, 6, -1.2), RGB(70, 34, 26)) -- moustache
+		ball_(3.1, V(0, 7.6, 0.1), RGB(244, 184, 48))
+		add(V(3.7, 0.3, 3.4), V(0, 7.8, -0.2), RGB(244, 184, 48))
+	end,
+	arkady = function(add, ball_)
+		add(V(3.4, 3.3, 2.2), V(0, 3.6, 0), RGB(38, 42, 58), M.Fabric)
+		add(V(1.1, 2.6, 0.2), V(0, 3.9, -1.1), WHITE, M.Fabric)
+		add(V(0.45, 2, 0.2), V(0, 3.8, -1.22), RGB(190, 48, 56), M.Fabric)
+		local green = RGB(96, 172, 82)
+		add(V(4, 1.9, 2.8), V(0, 6.2, 0), green, M.SmoothPlastic)
+		add(V(3.4, 0.7, 0.3), V(0, 5.7, -1.35), RGB(206, 222, 150))
+		add(V(3.2, 0.14, 0.35), V(0, 6.05, -1.38), RGB(40, 62, 36)) -- mouth
+		for _, x in { -1.15, 1.15 } do
+			ball_(1.5, V(x, 7.3, -0.5), green)
+			ball_(1.1, V(x, 7.35, -0.85), RGB(250, 226, 120))
+			add(V(0.75, 0.2, 0.2), V(x, 7.35, -1.4), RGB(24, 24, 30))
+			add(V(1, 2.8, 1.2), V(x * 1.95, 3.7, -0.2), RGB(38, 42, 58), M.Fabric)
+			ball_(1, V(x * 1.95, 2.3, -0.5), green)
+		end
+		add(V(1.6, 0.2, 1), V(0.9, 5.1, -1.3), RGB(240, 186, 60), M.Metal)
+	end,
+	bars = function(add, ball_)
+		local fur, coat = RGB(120, 124, 138), RGB(120, 92, 62)
+		add(V(3.2, 3.5, 2), V(0, 3.5, 0), coat, M.Leather)
+		add(V(3.5, 0.9, 2.3), V(0, 5, 0), coat:Lerp(BLACK, 0.25), M.Leather)
+		add(V(3, 2.3, 2.3), V(0, 6.5, 0), fur, M.Fabric)
+		add(V(1.3, 0.8, 0.4), V(0, 6, -1.25), RGB(214, 214, 222))
+		add(V(0.45, 0.3, 0.3), V(0, 6.35, -1.45), RGB(214, 120, 130))
+		for _, x in { -1, 1 } do
+			add(V(0.9, 1.1, 0.5), V(x, 8, 0.2), fur, M.Fabric)
+			add(V(1.2, 0.7, 0.3), V(x * 0.72, 6.95, -1.25), RGB(20, 22, 30), M.Glass) -- dark glasses
+			add(V(1.5, 0.08, 0.08), V(x * 1.4, 6.05, -1.3), WHITE)
+			add(V(1, 2.9, 1.2), V(x * 2.1, 3.6, -0.2), coat, M.Leather)
+			ball_(0.95, V(x * 2.1, 2.2, -0.5), fur)
+		end
+		add(V(0.5, 0.16, 0.3), V(0, 7.1, -1.27), RGB(20, 22, 30))
+		add(V(3.3, 0.5, 2.6), V(0, 7.65, -0.1), RGB(52, 54, 70), M.Fabric)
+	end,
+}
+for i, id in Config.TraderOrder do
+	local info = Config.Traders[id]
+	local cf = ANG(0, math.rad(i * 120), 0) * CF(0, 0.5, -25)
+	local dark = info.color:Lerp(BLACK, 0.35)
+	part(map, V(14, 0.6, 9), cf * CF(0, 0.3, 0), RGB(170, 160, 150), M.Cobblestone)
+	local counter = part(map, V(11, 3, 2), cf * CF(0, 2.1, -2.2), RGB(120, 80, 52), M.WoodPlanks)
+	part(map, V(11.8, 0.4, 2.8), cf * CF(0, 3.8, -2.2), RGB(196, 148, 98), M.Wood)
+	part(map, V(11.1, 1, 0.2), cf * CF(0, 2.6, -3.25), info.color, M.Wood)
+	for _, x in { -6, 6 } do
+		for _, z in { -3.4, 3.4 } do
+			part(map, V(0.6, 11, 0.6), cf * CF(x, 6, z), RGB(96, 66, 46), M.Wood)
+		end
 	end
-	add(V(9, 6, 5), V(0, 4.6, 0), color, M.Brick)
-	for _, x in { -1.9, 1.9 } do
-		add(V(2.6, 2.6, 2.6), V(x, 5.5, -1.9), WHITE, nil, "Ball")
-		add(V(1.3, 1.3, 1.3), V(x * 0.85, 5.4, -2.75), RGB(26, 26, 34), nil, "Ball")
-		add(V(1.6, 1.8, 2.6), V(x, 0.9, -0.4), RGB(60, 64, 82))
+	for k = 0, 6 do -- striped awning
+		part(map, V(2, 0.35, 10), cf * CF(-6 + k * 2, 11.6, -0.4) * ANG(-0.16, 0, 0), k % 2 == 0 and info.color or WHITE, M.Fabric)
+		part(map, V(2, 1, 0.3), cf * CF(-6 + k * 2, 10.4, -5.3), k % 2 == 0 and dark or WHITE, M.Fabric)
 	end
-	add(V(3.4, 0.6, 0.3), V(0, 3.2, -2.55), RGB(70, 26, 26))
-	add(V(1, 0.5, 0.35), V(0.5, 3.35, -2.6), WHITE)
-	add(V(6.4, 6.4, 6.4), V(0, 7.7, 0.9), hat, nil, "Ball")
-	add(V(0.5, 8, 8), V(0, 7.9, 0.2), hat, nil, "Cylinder", ANG(0, 0, math.pi / 2))
+	part(map, V(12, 9.5, 0.4), cf * CF(0, 5.4, 3.7), RGB(120, 80, 52), M.WoodPlanks)
+	local board = part(map, V(11, 2.6, 0.5), cf * CF(0, 13.4, -4.6), RGB(34, 38, 56), M.Wood)
+	part(map, V(11.6, 3.1, 0.3), cf * CF(0, 13.4, -4.3), info.color, M.Wood)
+	surfaceText(board, info.role, RGB(255, 222, 150))
+	-- goods on the counter
+	for k = 0, 2 do
+		local at = cf * CF(-4.6 + k * 1.3, 4.5, -2.3)
+		if id == "valera" then
+			part(map, V(1.1, 0.8, 1.9), at, k == 1 and RGB(240, 184, 48) or RGB(196, 88, 64), k == 1 and M.Metal or M.Brick)
+		elseif id == "arkady" then
+			part(map, V(1.3, 0.9, 0.9), at * ANG(0, 0, math.pi / 2), RGB(110, 220, 150), M.Glass, "Cylinder")
+			part(map, V(0.5, 0.45, 0.45), at * CF(0, 0.85, 0) * ANG(0, 0, math.pi / 2), RGB(120, 84, 56), M.Wood, "Cylinder")
+		else
+			part(map, V(0.9, 0.9, 0.9), at * ANG(0.6, 0.8, 0.6), k == 1 and RGB(240, 184, 48) or RGB(96, 200, 236), M.Glass)
+		end
+	end
+	part(map, V(2, 1.6, 2), cf * CF(4.2, 4.8, -2.3), RGB(150, 108, 70), M.WoodPlanks)
+	local npc = Instance.new("Model")
+	npc.Name = "Trader"
+	local at = cf * CF(0, 0.4, 1)
+	local function add(size, offset, color, material)
+		return part(npc, size, at * CF(offset), color, material)
+	end
+	for _, x in { -0.8, 0.8 } do add(V(1.1, 2, 1.2), V(x, 1, 0), RGB(46, 50, 68), M.Fabric) end
+	SKIN[id](add, function(d, offset, color)
+		return part(npc, V(d, d, d), at * CF(offset), color, nil, "Ball")
+	end)
+	npc.Parent = map
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Торговать"
+	prompt.ObjectText = info.name
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Trader", id) -- the client opens the shop window
+	prompt.Parent = counter
+	World.traders[id] = counter
 end
-mascot(ANG(0, math.rad(22.5), 0) * CF(0, 0.5, -26), 1, RGB(206, 92, 66), YELLOW)
-mascot(ANG(0, math.rad(202.5), 0) * CF(0, 0.5, -26), 1, RGB(190, 120, 84), RGB(70, 150, 220))
 
 ---------------------------------------------------------------- crane
 local MAST = 58
@@ -190,7 +279,7 @@ for level = 0, 7 do
 end
 for side = 0, 3 do
 	local board = part(map, V(11, 4, 0.4), ANG(0, side * math.pi / 2 + math.pi / 8, 0) * CF(0, 13, -5), RGB(40, 46, 70))
-	surfaceText(board, "КЛАДИ КИРПИЧ", RGB(255, 196, 70))
+	surfaceText(board, "LAY BRICKS", RGB(255, 196, 70))
 end
 
 local crane = Instance.new("Model")
@@ -280,8 +369,8 @@ end
 ---------------------------------------------------------------- plots
 World.plots = {}
 local ACCENTS = {
-	RGB(214, 72, 64), RGB(236, 132, 44), RGB(66, 152, 220), RGB(92, 176, 84),
-	RGB(150, 100, 214), RGB(224, 96, 156), RGB(44, 172, 166), RGB(92, 104, 200),
+	RGB(168, 62, 56), RGB(206, 124, 52), RGB(58, 116, 176), RGB(74, 136, 82),
+	RGB(116, 86, 164), RGB(176, 82, 112), RGB(44, 136, 136), RGB(66, 78, 128),
 }
 for i, accent in ACCENTS do
 	local f = Instance.new("Folder")
@@ -291,7 +380,7 @@ for i, accent in ACCENTS do
 	local cf = ANG(0, math.rad(i * 45), 0) * CF(0, 0, 75)
 	part(f, V(38, 0.8, 44), cf * CF(0, 0.2, 0), RGB(222, 216, 204), M.Concrete)
 	part(f, V(36, 0.8, 42), cf * CF(0, 0.3, 0), RGB(122, 190, 86), M.Grass)
-	part(f, V(20, 0.8, 20), cf * CF(0, 0.4, 7), RGB(186, 184, 190), M.Cobblestone)
+	part(f, V(24, 0.8, 24), cf * CF(0, 0.4, 7), RGB(186, 184, 190), M.Cobblestone)
 	for k = 0, 5 do -- path to the door
 		part(f, V(5.4, 0.8, 3), cf * CF(0, 0.42, -4.8 - k * 3.4), RGB(214, 190, 156), M.Limestone)
 	end
@@ -317,11 +406,11 @@ for i, accent in ACCENTS do
 	posts(3, V(-9, 0, 21), V(9, 0, 0))
 	-- gate with a name board
 	for _, x in { -6, 6 } do
-		part(f, V(1.8, 10, 1.8), cf * CF(x, 5.4, -21), RGB(196, 92, 68), M.Brick)
-		part(f, V(2.4, 0.6, 2.4), cf * CF(x, 10.6, -21), WHITE, M.Concrete)
-		ball(f, 1.6, cf * CF(x, 11.6, -21), accent)
+		part(f, V(1.8, 11, 1.8), cf * CF(x, 5.9, -21), RGB(196, 92, 68), M.Brick)
+		part(f, V(2.4, 0.6, 2.4), cf * CF(x, 11.6, -21), WHITE, M.Concrete)
+		ball(f, 1.6, cf * CF(x, 12.6, -21), accent)
 	end
-	local board = part(f, V(13, 3.4, 0.7), cf * CF(0, 9, -21), accent, M.Wood)
+	local board = part(f, V(13, 3.4, 0.7), cf * CF(0, 10.2, -21), accent, M.Wood)
 	local boardText = surfaceText(board, "СВОБОДНО")
 	-- brick pallet and cement mixer
 	part(f, V(5, 0.5, 4), cf * CF(13, 1, -13), WOOD, M.WoodPlanks)
@@ -361,11 +450,11 @@ for i, accent in ACCENTS do
 end
 
 ---------------------------------------------------------------- house
-local FLOOR_H, SLAB_H, HOUSE_W = 6.2, 0.6, 16
+local FLOOR_H, SLAB_H, HOUSE_W = 9, 0.6, 20
 local WALL_H, WALL_W = FLOOR_H - SLAB_H, HOUSE_W - 1
-local ROWS = 6
+local ROWS, DOOR_ROWS = 7, 6
 local ROW_H = WALL_H / ROWS
-local DOOR = 2 -- half width; door is 5 rows high
+local DOOR = 2.7 -- half width; the opening is 5.4 x 7.2, a character fits easily
 
 -- Running bond: odd rows are shifted by half a brick
 local function layout(hasDoor)
@@ -374,7 +463,7 @@ local function layout(hasDoor)
 		local x = row % 2 == 0 and -WALL_W / 2 or -WALL_W / 2 - w / 2
 		while x < WALL_W / 2 - 0.01 do
 			local a, b = math.max(x, -WALL_W / 2), math.min(x + w, WALL_W / 2)
-			if hasDoor and row < 5 then
+			if hasDoor and row < DOOR_ROWS then
 				if a < -DOOR then b = math.min(b, -DOOR) elseif b > DOOR then a = math.max(a, DOOR) else b = a end
 			end
 			if b - a > 0.2 then table.insert(out, { a, b, row }) end
@@ -384,7 +473,6 @@ local function layout(hasDoor)
 	return out
 end
 local PLAIN, WITH_DOOR = layout(false), layout(true)
-local MEME_COLORS = { RGB(232, 88, 150), RGB(90, 180, 230), RGB(250, 200, 70), RGB(130, 200, 100) }
 
 local function floorOf(i)
 	return (i - 1) // Config.WallsPerFloor + 1
@@ -426,7 +514,7 @@ function World.growWall(plot, i, id, fraction)
 	local bricks = i == 1 and WITH_DOOR or PLAIN
 	for n = #m:GetChildren() + 1, math.floor(#bricks * fraction + 0.001) do
 		local b = bricks[n]
-		local color = id == "meme" and MEME_COLORS[(n * 7 + i) % 4 + 1] or info.color:Lerp(n % 3 == 0 and BLACK or WHITE, (n * 5 % 4) * 0.05)
+		local color = info.color:Lerp(n % 3 == 0 and BLACK or WHITE, (n * 5 % 4) * 0.05)
 		local p = part(m, V(b[2] - b[1] - 0.12, ROW_H - 0.12, 1.2),
 			cf * CF((b[1] + b[2]) / 2, (b[3] + 0.5) * ROW_H - WALL_H / 2, 0), color, info.material)
 		p.Name = "Brick"
@@ -441,35 +529,39 @@ function World.finishWall(plot, i, id)
 	local m = World.growWall(plot, i, id, 1)
 	local cf = wallCf(plot, i)
 	local mortar = Config.Walls[id].color:Lerp(WHITE, 0.55)
-	local function window(x, y)
-		part(m, V(3.4, 3.2, 0.4), cf * CF(x, y, -0.6), WHITE, M.Wood)
-		part(m, V(2.7, 2.5, 0.3), cf * CF(x, y, -0.7), RGB(112, 176, 214), M.Glass).Reflectance = 0.15
-		part(m, V(0.2, 2.5, 0.3), cf * CF(x, y, -0.78), WHITE, M.Wood)
-		part(m, V(2.7, 0.2, 0.3), cf * CF(x, y + 0.2, -0.78), WHITE, M.Wood)
-		part(m, V(3.8, 0.7, 1), cf * CF(x, y - 1.8, -1), WOOD, M.WoodPlanks)
-		for k = -1, 1 do
-			ball(m, 0.9, cf * CF(x + k * 1.1, y - 1.35, -1.05), k == 0 and FLOWERS[i % 3 + 1] or LEAVES[1], k ~= 0 and M.LeafyGrass or nil)
-		end
+	local function window(x, w)
+		part(m, V(w + 0.8, 5.6, 0.4), cf * CF(x, 0.3, -0.6), WHITE, M.Wood)
+		part(m, V(w, 4.8, 0.3), cf * CF(x, 0.3, -0.7), RGB(104, 158, 192), M.Glass).Reflectance = 0.2
+		part(m, V(0.22, 4.8, 0.3), cf * CF(x, 0.3, -0.78), WHITE, M.Wood)
+		part(m, V(w, 0.22, 0.3), cf * CF(x, 1.1, -0.78), WHITE, M.Wood)
+		part(m, V(w + 1.2, 0.8, 1.1), cf * CF(x, -2.9, -1.05), WOOD, M.WoodPlanks)
+		part(m, V(w + 0.6, 0.7, 0.8), cf * CF(x, -2.3, -1.05), LEAVES[1], M.LeafyGrass)
 	end
 	if i == 1 then -- open doorway, so nobody gets locked inside
+		local doorH, w = ROW_H * DOOR_ROWS, WALL_W / 2 - DOOR
 		for _, x in { -1, 1 } do
-			local w = WALL_W / 2 - DOOR
 			part(m, V(w, WALL_H, 0.9), cf * CF(x * (DOOR + w / 2), 0, 0), mortar, M.Concrete)
-			part(m, V(0.5, ROW_H * 5, 1.6), cf * CF(x * (DOOR + 0.1), -ROW_H / 2, 0), WHITE, M.Wood)
-			window(x * 4.8, 0.3)
+			part(m, V(0.6, doorH, 1.7), cf * CF(x * (DOOR + 0.15), -ROW_H / 2, 0), WHITE, M.Wood)
+			-- open door leaves
+			part(m, V(0.35, doorH - 0.2, 2.5), cf * CF(x * (DOOR + 0.1), -ROW_H / 2, -2) * ANG(0, x * 0.35, 0), plot.accent:Lerp(BLACK, 0.2), M.Wood)
+			window(x * 6.4, 2.8)
 		end
 		part(m, V(DOOR * 2, ROW_H, 0.9), cf * CF(0, WALL_H / 2 - ROW_H / 2, 0), mortar, M.Concrete)
-		part(m, V(5.4, 0.5, 2.6), cf * CF(0, WALL_H / 2 - ROW_H, -1.2) * ANG(-0.25, 0, 0), plot.accent, M.RoofShingles)
+		part(m, V(DOOR * 2 + 1, 0.5, 1.7), cf * CF(0, WALL_H / 2 - ROW_H + 0.25, 0), WHITE, M.Wood)
+		part(m, V(8, 0.5, 3.6), cf * CF(0, WALL_H / 2 - 0.2, -2) * ANG(-0.25, 0, 0), plot.accent, M.RoofShingles)
+		-- interior: wooden floor and a warm lamp
+		part(m, V(HOUSE_W - 2, 0.15, HOUSE_W - 2), plot.houseCf * CF(0, SLAB_H + 0.07, 0), RGB(170, 122, 82), M.WoodPlanks)
+		local lamp = part(m, V(1.6, 1.6, 1.6), plot.houseCf * CF(0, FLOOR_H - 1.6, 0), RGB(255, 224, 160), M.Glass, "Ball")
+		local light = Instance.new("PointLight")
+		light.Color = RGB(255, 214, 150)
+		light.Brightness = 1.2
+		light.Range = 18
+		light.Parent = lamp
 		return
 	end
 	part(m, V(WALL_W, WALL_H, 0.9), cf, mortar, M.Concrete)
-	if id == "meme" then
-		part(m, V(12.6, 3.6, 0.3), cf * CF(0, 0, -0.65), RGB(50, 34, 70))
-		surfaceText(part(m, V(12, 3, 0.3), cf * CF(0, 0, -0.75), RGB(255, 222, 84)), Config.Memes[(i - 1) % #Config.Memes + 1], RGB(50, 34, 70))
-	else
-		window(-3.8, 0.2)
-		window(3.8, 0.2)
-	end
+	window(-4.6, 4)
+	window(4.6, 4)
 end
 
 function World.removeWall(plot, i)
@@ -486,14 +578,14 @@ function World.drawRoof(plot, floors, raised)
 	m.Name = "Roof"
 	local top = floors * FLOOR_H
 	if raised then
-		for _, x in { -6.2, 6.2 } do
-			for _, z in { -6.2, 6.2 } do
+		for _, x in { -8, 8 } do
+			for _, z in { -8, 8 } do
 				part(m, V(0.9, FLOOR_H, 0.9), plot.houseCf * CF(x, top + FLOOR_H / 2, z), WOOD, M.Wood)
 			end
 		end
 		top += FLOOR_H
 	end
-	local w, h = HOUSE_W + 1, 8
+	local w, h = HOUSE_W + 1, 9.5
 	part(m, V(w + 1.4, 0.6, w + 1.4), plot.houseCf * CF(0, top + 0.3, 0), WHITE, M.Concrete)
 	local cf = plot.houseCf * CF(0, top + 0.6 + h / 2, 0)
 	local slope, tilt = math.sqrt(h * h + w * w / 4), math.atan2(h, w / 2)
