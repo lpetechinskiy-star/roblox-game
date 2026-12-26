@@ -1,0 +1,7 @@
+КАК ЗАПУСТИТЬ
+1. Открой GrowAThief.rbxlx двойным кликом, откроется Roblox Studio.
+2. File > Publish to Roblox, создай новую игру, доступ Private.
+3. Import 3D: по очереди загрузи Thieves, Guards, Loot и World из папки models. Перетащи загруженное в ReplicatedStorage > Assets.
+4. File > Experience Settings > Security: включи Enable Studio Access to API Services, чтобы работало сохранение.
+5. Нажми Play. Если в окне Output есть красные строки, скопируй их и отправь Claude Code.
+Вместо моделей серые блоки: значит, шаг 3 не сделан.

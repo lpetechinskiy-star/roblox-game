@@ -8,19 +8,28 @@ local Spawner = {}
 -- If every model turns out to face backwards after import, set this to math.pi. Nothing else needs changing.
 Spawner.IMPORT_YAW = 0
 
-local cache: { [string]: MeshPart } = {}
-local function mesh(name: string): MeshPart
+local cache: { [string]: BasePart } = {}
+local warned = false
+-- Returns a fresh copy of an imported mesh, or a plain block while the models are not imported yet.
+local function copy(name: string): BasePart
 	local found = cache[name]
 	if not found then
 		local item = ReplicatedStorage:WaitForChild("Assets"):FindFirstChild(name, true)
-		assert(item and item:IsA("MeshPart"), "No imported mesh named " .. name)
-		found = item
-		cache[name] = item
+		if item and item:IsA("MeshPart") then
+			found = item
+			cache[name] = item
+		else
+			if not warned then
+				warned = true
+				warn("Models are not imported yet: import the 4 files from models/ into ReplicatedStorage.Assets. First missing: " .. name)
+			end
+			return Instance.new("Part")
+		end
 	end
-	return found
+	return found:Clone() :: BasePart
 end
 
-local function place(part: MeshPart, origin: CFrame, k: number, sx: number, sy: number, sz: number, cx: number, cy: number, cz: number)
+local function place(part: BasePart, origin: CFrame, k: number, sx: number, sy: number, sz: number, cx: number, cy: number, cz: number)
 	part.Size = Vector3.new(sx, sy, sz) * k
 	part.CFrame = origin * CFrame.new(cx * k, cy * k, cz * k) * CFrame.Angles(0, Spawner.IMPORT_YAW, 0)
 	part.Anchored = true
@@ -41,10 +50,11 @@ function Spawner.character(name: string, origin: CFrame, scale: number?, parent:
 	assert(d, "Unknown character " .. name)
 	local model = Instance.new("Model")
 	model.Name = name
-	local part = mesh(name):Clone()
+	local part = copy(name)
 	place(part, origin, Assets.UNIT * (scale or 1), d[1], d[2], d[3], d[4], d[5], d[6])
 	part.Parent = model
 	model.PrimaryPart = part
+	part.PivotOffset = part.CFrame:ToObjectSpace(origin) -- WorldPivot is ignored when there is a PrimaryPart
 	return finish(model, origin, parent)
 end
 
@@ -54,9 +64,9 @@ function Spawner.prop(name: string, origin: CFrame, scale: number?, parent: Inst
 	local model = Instance.new("Model")
 	model.Name = name
 	for _, d in list do
-		local part = mesh(d[1]):Clone()
+		local part = copy(d[1])
 		place(part, origin, Assets.UNIT * (scale or 1), d[2], d[3], d[4], d[5], d[6], d[7])
-		part.TextureID = ""
+		if part:IsA("MeshPart") then part.TextureID = "" end
 		part.Material = (Enum.Material :: any)[d[8]]
 		part.Color = Color3.fromHex(d[9])
 		part.Reflectance = d[10]
